@@ -3,7 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\User;
-use App\Support\TanzaniaLocations;
+use App\Support\WorldLocations;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -26,6 +26,6 @@ class UpdateProfileRequest extends FormRequest
      */
     public function rules(): array
     {
-        return TanzaniaLocations::rules($this->all(), required: true);
+        return WorldLocations::rules($this->all(), required: true);
     }
 }

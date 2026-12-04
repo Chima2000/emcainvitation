@@ -36,10 +36,14 @@
                             :kicker="$event->cardKicker()"
                             :title="$event->title"
                             :hosts="$event->hostsLabel()"
+                            :invite-line="$event->invite_line"
+                            :guest-title-line="$event->guest_title_line"
                             :headline="$event->cardHeadline()"
                             :when="$event->event_date->timezone(config('app.timezone'))->translatedFormat('l, j F Y, g:i A')"
                             :venue="$event->venue"
                             :message="$event->cardMessage()"
+                            :closing-line="$event->closing_line"
+                            :contact-line="$event->contact_line"
                             :dress-code="$event->dress_code"
                             :dress-code-colors="$event->dress_code_colors ?? []"
                             :lines="$event->weddingCardLines()"
@@ -59,24 +63,39 @@
                         <h2 class="h2 title">{{ $guest->name }}</h2>
                     </div>
                     <p class="text">{{ __('Show the card number or the code at the door. It can be used once.') }}</p>
-                    <form method="POST" action="{{ route('invitations.rsvp', $guest->token) }}" class="emca-form emca-panel mt-30">
-                        @csrf
-                        <h3 class="h4 mb-20">{{ __('Will you attend?') }}</h3>
-                        <div class="emca-rsvp-options">
-                            @foreach ([[\App\RsvpStatus::Attending, __('Yes, I will attend'), 'fa-circle-check'], [\App\RsvpStatus::Declined, __('No, I cannot attend'), 'fa-circle-xmark']] as [$status, $label, $icon])
-                                <label class="emca-rsvp-option">
-                                    <input type="radio" name="rsvp_status" value="{{ $status->value }}" @checked(old('rsvp_status', $guest->rsvp_status->value) === $status->value) required>
-                                    <span><i class="fa-light {{ $icon }}"></i> {{ $label }}</span>
-                                </label>
-                            @endforeach
+                    @if (! $event->rsvpIsOpen())
+                        <div class="emca-panel mt-30">
+                            <p class="mb-0">{{ __('RSVP is closed for this event.') }}</p>
                         </div>
-                        @error('rsvp_status')<p class="form-error">{{ $message }}</p>@enderror
-                        <div class="mt-20 mb-30">
-                            <input class="form-control" type="number" min="1" max="30" name="party_size" value="{{ old('party_size', $guest->party_size) }}" placeholder="{{ __('How many people, if you are coming?') }}" aria-label="{{ __('How many people, if you are coming?') }}">
-                            @error('party_size')<p class="form-error">{{ $message }}</p>@enderror
-                        </div>
-                        <x-site-button>{{ __('Save reply') }}</x-site-button>
-                    </form>
+                    @else
+                        <form method="POST" action="{{ route('invitations.rsvp', $guest->token) }}" class="emca-form emca-panel mt-30">
+                            @csrf
+                            <h3 class="h4 mb-20">{{ __('Will you attend?') }}</h3>
+                            <div class="emca-rsvp-options">
+                                @foreach ([[\App\RsvpStatus::Attending, __('Yes, I will attend'), 'fa-circle-check'], [\App\RsvpStatus::Declined, __('No, I cannot attend'), 'fa-circle-xmark']] as [$status, $label, $icon])
+                                    <label class="emca-rsvp-option">
+                                        <input type="radio" name="rsvp_status" value="{{ $status->value }}" @checked(old('rsvp_status', $guest->rsvp_status->value) === $status->value) required>
+                                        <span><i class="fa-light {{ $icon }}"></i> {{ $label }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                            @error('rsvp_status')<p class="form-error">{{ $message }}</p>@enderror
+                            @php
+                                $maxParty = 1;
+                                if ($event->allow_plus_ones) {
+                                    $maxParty = 1 + (int) ($event->max_plus_ones ?? 29);
+                                }
+                            @endphp
+                            <div class="mt-20 mb-30">
+                                <input class="form-control" type="number" min="1" max="{{ $maxParty }}" name="party_size" value="{{ old('party_size', $guest->party_size) }}" placeholder="{{ __('How many people, if you are coming?') }}" aria-label="{{ __('How many people, if you are coming?') }}" @disabled(! $event->allow_plus_ones)>
+                                @unless ($event->allow_plus_ones)
+                                    <input type="hidden" name="party_size" value="1">
+                                @endunless
+                                @error('party_size')<p class="form-error">{{ $message }}</p>@enderror
+                            </div>
+                            <x-site-button>{{ __('Save reply') }}</x-site-button>
+                        </form>
+                    @endif
                 </div>
             </div>
         </div>

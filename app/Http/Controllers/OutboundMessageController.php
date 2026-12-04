@@ -38,6 +38,7 @@ class OutboundMessageController extends Controller
     public function preview(Request $request, Event $event, DispatchGuestMessages $dispatchGuestMessages): View
     {
         $this->ownedEvent($request, $event);
+        $this->requireEventModule($event, 'messages');
         $purpose = MessagePurpose::tryFrom((string) $request->input('purpose')) ?? MessagePurpose::Invitation;
 
         abort_if($purpose === MessagePurpose::Trial, 404);
@@ -66,6 +67,7 @@ class OutboundMessageController extends Controller
         MessagePurpose $purpose,
     ): RedirectResponse {
         $this->ownedEvent($request, $event);
+        $this->requireEventModule($event, 'messages');
 
         $channel = MessageChannel::tryFrom((string) $request->input('channel')) ?? MessageChannel::Whatsapp;
         abort_unless($channel->isEventChannel(), 404);

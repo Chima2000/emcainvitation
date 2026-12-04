@@ -2,20 +2,19 @@
     $eventsOpen = request()->routeIs('events.*', 'events.guests.*', 'check-ins.*');
     $menuEvent = request()->route('event');
     $menuEvent = $menuEvent instanceof \App\Models\Event ? $menuEvent : null;
-    $eventSections = $menuEvent ? [
-        ['label' => __('Design the card'), 'href' => route('events.design.edit', $menuEvent), 'link' => 'design', 'active' => request()->routeIs('events.design.*')],
-        ['label' => __('Edit event'), 'href' => route('events.edit', $menuEvent), 'link' => 'edit', 'active' => request()->routeIs('events.edit')],
-        ['label' => __('Door'), 'href' => route('events.show', $menuEvent).'#check-in', 'link' => 'check-in', 'section' => 'check-in'],
+    $eventSections = $menuEvent ? array_values(array_filter([
+        ['label' => __('Edit invitation'), 'href' => route('events.design.edit', $menuEvent), 'link' => 'design', 'active' => request()->routeIs('events.design.*', 'events.edit')],
+        $menuEvent->moduleEnabled('check_in') ? ['label' => __('Door'), 'href' => route('events.show', $menuEvent).'#check-in', 'link' => 'check-in', 'section' => 'check-in'] : null,
         ['label' => __('Guests'), 'href' => route('events.show', $menuEvent).'#guests', 'link' => 'guests', 'section' => 'guests', 'active' => request()->routeIs('events.guests.*')],
         ['label' => __('Records'), 'href' => route('events.show', $menuEvent).'#records', 'link' => 'records', 'section' => 'records'],
-        ['label' => __('Committees'), 'href' => route('events.show', $menuEvent).'#committees', 'link' => 'committees', 'section' => 'committees'],
+        $menuEvent->moduleEnabled('committees') ? ['label' => __('Committees'), 'href' => route('events.show', $menuEvent).'#committees', 'link' => 'committees', 'section' => 'committees'] : null,
         ['label' => __('Package and wallet'), 'href' => route('events.show', $menuEvent).'#billing', 'link' => 'billing', 'section' => 'billing'],
-        ['label' => __('Messages'), 'href' => route('events.show', $menuEvent).'#messages', 'link' => 'messages', 'section' => 'messages'],
-        ['label' => __('Pledges'), 'href' => route('events.show', $menuEvent).'#pledges', 'link' => 'pledges', 'section' => 'pledges'],
-        ['label' => __('Budget'), 'href' => route('events.show', $menuEvent).'#budget', 'link' => 'budget', 'section' => 'budget'],
-        ['label' => __('Tasks'), 'href' => route('events.show', $menuEvent).'#tasks', 'link' => 'tasks', 'section' => 'tasks'],
-        ['label' => __('Vendors'), 'href' => route('events.show', $menuEvent).'#vendors', 'link' => 'vendors', 'section' => 'vendors'],
-    ] : [];
+        $menuEvent->moduleEnabled('messages') ? ['label' => __('Messages'), 'href' => route('events.show', $menuEvent).'#messages', 'link' => 'messages', 'section' => 'messages'] : null,
+        $menuEvent->moduleEnabled('pledges') ? ['label' => __('Pledges'), 'href' => route('events.show', $menuEvent).'#pledges', 'link' => 'pledges', 'section' => 'pledges'] : null,
+        $menuEvent->moduleEnabled('budget') ? ['label' => __('Budget'), 'href' => route('events.show', $menuEvent).'#budget', 'link' => 'budget', 'section' => 'budget'] : null,
+        $menuEvent->moduleEnabled('tasks') ? ['label' => __('Tasks'), 'href' => route('events.show', $menuEvent).'#tasks', 'link' => 'tasks', 'section' => 'tasks'] : null,
+        $menuEvent->moduleEnabled('vendors') ? ['label' => __('Vendors'), 'href' => route('events.show', $menuEvent).'#vendors', 'link' => 'vendors', 'section' => 'vendors'] : null,
+    ])) : [];
 @endphp
 
 <ul class="menubar" data-emca-sync="menu">
@@ -172,6 +171,14 @@
                 <span class="menu-label">{{ __('Contact book') }}</span>
             </a>
         </li>
+        @unless (auth()->user()->isLead())
+            <li class="menu-item">
+                <a @class(['menu-link', 'active' => request()->routeIs('messages.*')]) href="{{ route('messages.index') }}">
+                    <i class="fi fi-rr-paper-plane"></i>
+                    <span class="menu-label">{{ __('Messages') }}</span>
+                </a>
+            </li>
+        @endunless
         <li class="menu-item">
             <a @class(['menu-link', 'active' => request()->routeIs('template-library.index')]) href="{{ route('template-library.index') }}">
                 <i class="fi fi-rr-picture"></i>

@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'phone', 'email', 'gender', 'party_size', 'table_name', 'rsvp_status', 'notes'])]
+#[Fillable(['name', 'phone', 'email', 'gender', 'party_size', 'table_name', 'is_vip', 'rsvp_status', 'notes'])]
 class Guest extends Model
 {
     /** @use HasFactory<GuestFactory> */
@@ -25,6 +25,7 @@ class Guest extends Model
     {
         return [
             'party_size' => 'integer',
+            'is_vip' => 'boolean',
             'gender' => GuestGender::class,
             'rsvp_status' => RsvpStatus::class,
             'sent_at' => 'datetime',

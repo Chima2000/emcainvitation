@@ -6,7 +6,7 @@ use App\Http\Requests\Concerns\NormalizesPhoneInput;
 use App\Models\User;
 use App\PhoneInput;
 use App\Rules\TanzanianPhoneNumber;
-use App\Support\TanzaniaLocations;
+use App\Support\WorldLocations;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -39,7 +39,7 @@ class UpdateHostRequest extends FormRequest
             ],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->route('user'))],
             'password' => ['nullable', 'confirmed', Password::defaults()],
-            ...TanzaniaLocations::rules($this->all(), required: false),
+            ...WorldLocations::rules($this->all(), required: false),
         ];
     }
 }

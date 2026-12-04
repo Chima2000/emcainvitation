@@ -17,20 +17,33 @@
         'layout' => $defaultDesign['layout']->value,
     ];
     $previewTemplate = $templates->firstWhere('id', $event->invitation_template_id);
+    $editWording = \App\Support\CategoryCardWording::for($event->type?->slug);
+    $categoryWordingMap = \App\Support\CategoryCardWording::mapFor($types);
 @endphp
 
 @section('content')
     <form method="POST" action="{{ route('events.update', $event) }}" data-event-form data-event-preview-form data-event-field-prefix="edit-event-"
         data-preview-templates="{{ json_encode((object) $previewTemplates, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) }}"
         data-preview-default="{{ json_encode($previewDefaultDesign, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) }}"
-        data-preview-invite-headline="{{ __('You are invited') }}"
+        data-category-wording="{{ json_encode((object) $categoryWordingMap, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) }}"
+        data-preview-invite-headline="{{ $editWording['headline'] }}"
         data-preview-dress-prefix="{{ __('Dress') }}"
         data-preview-bride-family="{{ __('Bride’s family: :name', ['name' => '__VALUE__']) }}"
         data-preview-groom-family="{{ __('Groom’s family: :name', ['name' => '__VALUE__']) }}"
         data-preview-vows="{{ __('Vows at :place', ['place' => '__VALUE__']) }}"
         data-preview-reception="{{ __('Reception at :place', ['place' => '__VALUE__']) }}"
         data-preview-reception-time="{{ __('Reception time: :time', ['time' => '__VALUE__']) }}"
-        data-preview-arrive="{{ __('Arrive by :time', ['time' => '__VALUE__']) }}">
+        data-preview-arrive="{{ __('Arrive by :time', ['time' => '__VALUE__']) }}"
+        data-preview-placeholder-title="{{ $editWording['title'] }}"
+        data-preview-placeholder-venue="{{ $editWording['venue'] }}"
+        data-preview-placeholder-message="{{ $editWording['message'] }}"
+        data-preview-placeholder-invite="{{ $editWording['invite_line'] }}"
+        data-preview-placeholder-guest-titles="{{ $editWording['guest_title_line'] }}"
+        data-preview-placeholder-closing="{{ $editWording['closing_line'] }}"
+        data-preview-placeholder-contact="{{ $editWording['contact_line'] }}"
+        data-preview-placeholder-kicker="{{ $editWording['kicker'] }}"
+        data-preview-placeholder-headline="{{ $editWording['headline'] }}"
+        data-preview-placeholder-dress="{{ $editWording['dress_code'] }}">
         @csrf
         @method('PUT')
         <div class="row g-4">

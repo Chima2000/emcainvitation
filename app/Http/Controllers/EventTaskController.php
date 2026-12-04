@@ -17,6 +17,7 @@ class EventTaskController extends Controller
 
     public function store(StoreEventTaskRequest $request, Event $event): RedirectResponse
     {
+        $this->requireEventModule($event, 'tasks');
         $event->tasks()->create([
             ...$request->safe()->except(['status']),
             'status' => $request->enum('status', TaskStatus::class) ?? TaskStatus::Open,

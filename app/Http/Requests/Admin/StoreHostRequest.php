@@ -6,7 +6,7 @@ use App\Http\Requests\Concerns\NormalizesPhoneInput;
 use App\Models\User;
 use App\PhoneInput;
 use App\Rules\TanzanianPhoneNumber;
-use App\Support\TanzaniaLocations;
+use App\Support\WorldLocations;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -34,7 +34,7 @@ class StoreHostRequest extends FormRequest
             'phone' => ['required', 'string', new TanzanianPhoneNumber(PhoneInput::International), Rule::unique('users', 'phone')],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'password' => ['required', 'confirmed', Password::defaults()],
-            ...TanzaniaLocations::rules($this->all(), required: false),
+            ...WorldLocations::rules($this->all(), required: false),
         ];
     }
 }

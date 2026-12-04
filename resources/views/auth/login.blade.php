@@ -23,7 +23,6 @@
                     <div class="mb-4">
                         <label class="form-label" for="phone">{{ __('Phone number') }}</label>
                         <x-phone-input id="phone" name="phone" value="{{ old('phone') }}" placeholder="0692586046" inputmode="tel" autocomplete="username" required autofocus />
-                        <p class="form-text mb-0">{{ __('Enter the number you use to sign in. It starts with 0, for example 0692586046.') }}</p>
                         @error('phone')
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
@@ -34,11 +33,11 @@
                             <button type="button" class="jumuika-flip-toggle" data-auth-flip-to="reset">{{ __('Reset password') }}</button>
                         </div>
                         <x-password-input id="password" name="password" placeholder="********" autocomplete="current-password" required />
-                        <p class="form-text mb-0">{{ __('Use more than 8 characters, with an uppercase letter, a number, and a symbol.') }}</p>
                         @foreach ($errors->get('password') as $message)
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                         @endforeach
                     </div>
+                    <x-turnstile action="login" />
                     <div class="mb-4">
                         <div class="form-check mb-0">
                             <input class="form-check-input" type="checkbox" id="remember" name="remember" value="1" @checked(old('remember'))>
@@ -65,7 +64,6 @@
                     <div class="mb-4">
                         <label class="form-label" for="reset-phone">{{ __('Phone number') }}</label>
                         <x-phone-input id="reset-phone" name="reset_phone" value="{{ old('reset_phone') }}" placeholder="0692586046" inputmode="tel" autocomplete="username" required />
-                        <p class="form-text mb-0">{{ __('Enter the number you use to sign in. It starts with 0, for example 0692586046.') }}</p>
                         @error('reset_phone')
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror

@@ -16,6 +16,7 @@ class VendorController extends Controller
 
     public function store(StoreVendorRequest $request, Event $event): RedirectResponse
     {
+        $this->requireEventModule($event, 'vendors');
         $event->vendors()->create($request->validated());
 
         return $this->vendorBack(__('Vendor saved.'));
@@ -23,6 +24,7 @@ class VendorController extends Controller
 
     public function update(UpdateVendorRequest $request, Event $event, Vendor $vendor): RedirectResponse
     {
+        $this->requireEventModule($event, 'vendors');
         $this->ownedChild($event, $vendor);
 
         $vendor->update($request->validated());

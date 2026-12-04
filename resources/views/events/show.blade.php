@@ -2,19 +2,73 @@
 
 @section('title', $event->title)
 @section('heading', $event->title)
-@section('subheading', $event->type->label().', '.$event->status->label().' · '.$event->hostsLabel().', '.$event->event_date->timezone(config('app.timezone'))->translatedFormat('l, j F Y, g:i A').' · '.$event->venue)
+@section('subheading', $event->type->label().', '.$event->status->label().($event->isOngoing() ? ' · '.__('Ongoing') : '').' · '.$event->hostsLabel().', '.$event->event_date->timezone(config('app.timezone'))->translatedFormat('l, j F Y, g:i A').' · '.$event->venue)
 
 @section('actions')
-    <x-button :href="route('events.design.edit', $event)">{{ __('Design the card') }}</x-button>
-    <x-button :href="route('events.edit', $event)" variant="secondary">{{ __('Edit event') }}</x-button>
+    <x-button :href="route('events.design.edit', $event)">{{ __('Edit invitation') }}</x-button>
 @endsection
 
 @php
     $control = 'form-select';
     $when = $event->event_date->timezone(config('app.timezone'))->translatedFormat('l, j F Y, g:i A');
+    $modulePills = collect([
+        'overview' => __('Overview'),
+        'guests' => __('Guests'),
+        'analytics' => __('Analytics'),
+        'committees' => __('Committees'),
+        'check-in' => __('Door'),
+        'records' => __('Records'),
+        'messages' => __('Messages'),
+        'pledges' => __('Pledges'),
+        'budget' => __('Budget'),
+        'tasks' => __('Tasks'),
+        'vendors' => __('Vendors'),
+        'settings' => __('Settings'),
+    ])->filter(function (string $label, string $id) use ($event): bool {
+        return match ($id) {
+            'overview', 'guests', 'analytics', 'records', 'settings' => true,
+            'check-in' => $event->moduleEnabled('check_in'),
+            'committees' => $event->moduleEnabled('committees'),
+            'messages' => $event->moduleEnabled('messages'),
+            'pledges' => $event->moduleEnabled('pledges'),
+            'budget' => $event->moduleEnabled('budget'),
+            'tasks' => $event->moduleEnabled('tasks'),
+            'vendors' => $event->moduleEnabled('vendors'),
+            default => true,
+        };
+    });
 @endphp
 
 @section('content')
+    <section id="overview" class="mb-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-3 justify-content-between align-items-start">
+                    <div>
+                        <h2 class="h5 mb-2">{{ __('Overview') }}</h2>
+                        <p class="mb-1"><span class="badge text-bg-secondary">{{ $event->status->label() }}</span>@if ($event->isOngoing()) <span class="badge text-bg-success">{{ __('Ongoing') }}</span>@endif</p>
+                        <p class="mb-1 text-body">{{ $when }}@if ($event->ends_at) — {{ $event->ends_at->timezone(config('app.timezone'))->translatedFormat('l, j F Y, g:i A') }}@endif</p>
+                        <p class="mb-1 text-body">{{ $event->venue }}@if ($event->address) · {{ $event->address }}@endif</p>
+                        @if ($event->maps_url)
+                            <p class="mb-0"><a href="{{ $event->maps_url }}" target="_blank" rel="noopener">{{ __('Open map') }}</a></p>
+                        @endif
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="{{ route('events.design.edit', $event) }}" class="btn btn-primary btn-sm">{{ __('Edit invitation') }}</a>
+                        <a href="{{ route('events.rsvp.export', $event) }}" class="btn btn-outline-secondary btn-sm">{{ __('Export RSVP CSV') }}</a>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-copy-registration-url data-copied="{{ __('Link copied') }}">{{ __('Copy signup link') }}</button>
+                    </div>
+                </div>
+                @if ($event->cover_path)
+                    <img src="{{ asset('storage/'.$event->cover_path) }}" alt="" class="img-fluid rounded mt-3" style="max-height: 12rem; object-fit: cover; width: 100%;">
+                @endif
+                @if ($event->description)
+                    <p class="mt-3 mb-0 text-body">{{ $event->description }}</p>
+                @endif
+            </div>
+        </div>
+    </section>
+
     <div class="row">
         @foreach ([
             [__('Guests'), $event->guests_count, 'bg-primary', 'fi-sr-users'],
@@ -38,7 +92,7 @@
     <p class="text-body mb-4">{{ __('Waiting :pending, attending :attending, declined :declined. Pledges received: TZS :amount', ['pending' => $event->pending_count, 'attending' => $event->attending_count, 'declined' => $event->declined_count, 'amount' => number_format($receivedPledges)]) }}</p>
 
     <ul class="nav nav-pills gap-2 mb-4">
-        @foreach (['guests' => __('Guests'), 'committees' => __('Committees'), 'check-in' => __('Door'), 'records' => __('Records'), 'messages' => __('Messages'), 'pledges' => __('Pledges'), 'budget' => __('Budget'), 'tasks' => __('Tasks'), 'vendors' => __('Vendors')] as $id => $label)
+        @foreach ($modulePills as $id => $label)
             <li class="nav-item">
                 <a class="nav-link" href="#{{ $id }}">{{ $label }}</a>
             </li>
@@ -52,20 +106,25 @@
                 :kicker="$event->cardKicker()"
                 :title="$event->title"
                 :hosts="$event->hostsLabel()"
+                :invite-line="$event->invite_line"
+                :guest-title-line="$event->guest_title_line"
                 :headline="$event->cardHeadline()"
                 :when="$when"
                 :venue="$event->venue"
                 :message="$event->cardMessage()"
+                :closing-line="$event->closing_line"
+                :contact-line="$event->contact_line"
                 :dress-code="$event->dress_code"
                 :dress-code-colors="$event->dress_code_colors ?? []"
                 :lines="$event->weddingCardLines()"
             />
             <div class="d-flex flex-wrap gap-2 mt-3 mb-4">
                 <a href="{{ route('events.design.edit', $event) }}" class="btn btn-primary waves-effect waves-light">
-                    <i class="fi fi-rr-palette me-1"></i> {{ __('Design the card') }}
+                    <i class="fi fi-rr-palette me-1"></i> {{ __('Edit invitation') }}
                 </a>
             </div>
         </div>
+        @if ($event->moduleEnabled('check_in'))
         <div class="col-lg-5" id="check-in">
             <div class="card emca-door-checkin" data-door-card data-door-checking="{{ __('Checking the card…') }}">
                 <div class="card-header d-flex align-items-center justify-content-between gap-2">
@@ -114,10 +173,58 @@
                 </div>
             </div>
         </div>
+        @endif
     </div>
+
+    <section id="analytics" class="mt-4">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h2 class="h5 mb-0">{{ __('Analytics') }}</h2>
+                    <a href="{{ route('events.rsvp.export', $event) }}" class="btn btn-sm btn-outline-secondary">{{ __('Export RSVP CSV') }}</a>
+                </div>
+                <div class="row g-3">
+                    @foreach ([
+                        [__('Invited'), $event->guests_count],
+                        [__('Sent'), $event->sent_count],
+                        [__('Opened'), $event->opened_count],
+                        [__('Attending'), $event->attending_count],
+                        [__('Declined'), $event->declined_count],
+                        [__('Pending'), $event->pending_count],
+                        [__('Checked in'), $event->checked_in_count],
+                        [__('VIP'), $event->vip_count],
+                    ] as [$label, $value])
+                        <div class="col-6 col-md-3">
+                            <div class="border rounded p-3 h-100">
+                                <div class="fs-4 fw-semibold">{{ $value }}</div>
+                                <div class="small text-body-secondary">{{ $label }}</div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    </section>
 
     <section id="guests" class="mt-4">
         <h2 class="mb-3">{{ __('Guests') }}</h2>
+        <div class="card mb-3">
+            <div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between">
+                <div class="flex-grow-1">
+                    <h3 class="h6 mb-1">{{ __('Guest signup link') }}</h3>
+                    <p class="mb-0 text-body">{{ __('Share this link so people can add themselves (and an optional pledge).') }}</p>
+                    <code class="d-block mt-2 text-break" data-registration-url>{{ $event->registrationUrl() }}</code>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-secondary" data-copy-registration-url data-copied="{{ __('Link copied') }}">{{ __('Copy link') }}</button>
+                    <a class="btn btn-outline-primary" href="{{ $event->registrationUrl() }}" target="_blank" rel="noopener">{{ __('Open form') }}</a>
+                    <form method="POST" action="{{ route('events.registration.rotate', $event) }}" data-emca-confirm="{{ __('Create a new signup link? The old link will stop working.') }}">
+                        @csrf
+                        <button type="submit" class="btn btn-light">{{ __('New link') }}</button>
+                    </form>
+                </div>
+            </div>
+        </div>
         <div class="row">
             <div class="col-lg-6">
                 <div class="card h-100">
@@ -183,6 +290,12 @@
                                             @endforeach
                                         </select>
                                     </x-field>
+                                </div>
+                                <div class="col-md-6 d-flex align-items-end">
+                                    <div class="form-check mb-3">
+                                        <input class="form-check-input" type="checkbox" value="1" id="is_vip" name="is_vip" @checked(old('is_vip'))>
+                                        <label class="form-check-label" for="is_vip">{{ __('VIP guest') }}</label>
+                                    </div>
                                 </div>
                             </div>
                             <x-field name="notes" label="{{ __('Notes') }}">
@@ -264,6 +377,10 @@
                 </div>
                 <form method="GET" action="{{ route('events.show', $event) }}" class="d-flex flex-nowrap align-items-center gap-2">
                     <input name="q" value="{{ request('q') }}" placeholder="{{ __('Name, phone, or card') }}" class="form-control form-control-sm" style="width: 11rem;" aria-label="{{ __('Name, phone, or card') }}">
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" value="1" id="vip-filter" name="vip" @checked($vipOnly ?? false)>
+                        <label class="form-check-label small" for="vip-filter">{{ __('VIP only') }}</label>
+                    </div>
                     <x-button variant="secondary" class="btn-sm text-nowrap flex-shrink-0">{{ __('Search') }}</x-button>
                 </form>
                 @if (request()->filled('q'))
@@ -295,7 +412,7 @@
                         @forelse ($guests as $guest)
                             <tr data-guest-row @if ($loop->index >= 5) hidden @endif>
                                 <td>
-                                    <p class="fw-semibold mb-0">{{ $guest->name }}</p>
+                                    <p class="fw-semibold mb-0">{{ $guest->name }}@if ($guest->is_vip) <span class="badge text-bg-warning">{{ __('VIP') }}</span>@endif</p>
                                     @if ($guest->phone)
                                         <p class="text-body mb-0">{{ $guest->phone }}</p>
                                     @endif
@@ -424,6 +541,7 @@
         </div>
     </section>
 
+    @if ($event->moduleEnabled('committees'))
     <section id="committees" class="card mt-4">
         <div class="card-header">
             <h2 class="card-title mb-0">{{ __('Committees') }}</h2>
@@ -476,8 +594,8 @@
                             <p class="text-body mt-3 mb-3">{{ __('Door committee: :name. Only that committee can hold door links.', ['name' => $doorCommittee->name]) }}</p>
                         @else
                             <div class="border rounded-3 p-3 mt-3 mb-3">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="is_door" id="is_door" value="1" @checked(old('is_door'))>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch" name="is_door" id="is_door" value="1" @checked(old('is_door'))>
                                     <label class="form-check-label" for="is_door">{{ __('This committee works the door') }}</label>
                                 </div>
                                 <p class="form-text">{{ __('Only one committee on this event can work the door. Each member you choose gets their own door link.') }}</p>
@@ -646,6 +764,7 @@
         </div>
         </div>
     </section>
+    @endif
 
     <section id="billing" class="card mt-4">
         <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
@@ -696,7 +815,7 @@
                             </select>
                             <div class="d-flex flex-wrap gap-2 align-items-center">
                                 <x-button>{{ __('Pay from wallet') }}</x-button>
-                                <a href="{{ route('packages.index', ['event' => $event->id]) }}" class="text-body text-sm">{{ __('Compare packages') }}</a>
+                                <a href="{{ route('packages.index', ['event' => $event]) }}" class="text-body text-sm">{{ __('Compare packages') }}</a>
                             </div>
                         </form>
                     @else
@@ -722,6 +841,7 @@
         </div>
     </section>
 
+    @if ($event->moduleEnabled('messages'))
     <section id="messages" class="card mt-4">
         <div class="card-header">
             <h2 class="card-title mb-0">{{ __('Messages') }}</h2>
@@ -789,8 +909,8 @@
                         </x-field>
                     </div>
                     <div class="col-md-4">
-                        <div class="form-check mb-3">
-                            <input class="form-check-input" type="checkbox" id="auto_reminder" name="auto_reminder" value="1" @checked(old('auto_reminder', $event->auto_reminder))>
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" role="switch" id="auto_reminder" name="auto_reminder" value="1" @checked(old('auto_reminder', $event->auto_reminder))>
                             <label class="form-check-label" for="auto_reminder">{{ __('Automatic reminder') }}</label>
                         </div>
                     </div>
@@ -826,7 +946,9 @@
             </div>
         </div>
     </section>
+    @endif
 
+    @if ($event->moduleEnabled('pledges'))
     <section id="pledges" class="card mt-4">
         <div class="card-header">
             <h2 class="card-title mb-0">{{ __('Pledges') }}</h2>
@@ -1039,7 +1161,9 @@
         </script>
         </div>
     </section>
+    @endif
 
+    @if ($event->moduleEnabled('budget'))
     <section id="budget" class="card mt-4">
         <div class="card-header">
             <h2 class="card-title mb-0">{{ __('Budget') }}</h2>
@@ -1226,7 +1350,9 @@
         </script>
         </div>
     </section>
+    @endif
 
+    @if ($event->moduleEnabled('tasks'))
     <section id="tasks" class="card mt-4">
         <div class="card-header">
             <h2 class="card-title mb-0">{{ __('Tasks') }}</h2>
@@ -1361,7 +1487,9 @@
         </script>
         </div>
     </section>
+    @endif
 
+    @if ($event->moduleEnabled('vendors'))
     <section id="vendors" class="card mt-4">
         <div class="card-header">
             <h2 class="card-title mb-0">{{ __('Vendors') }}</h2>
@@ -1534,6 +1662,48 @@
                 });
             }
         </script>
+        </div>
+    </section>
+    @endif
+
+    <section id="settings" class="mt-4 mb-5">
+        <div class="card">
+            <div class="card-body">
+                <h2 class="h5 mb-3">{{ __('Settings') }}</h2>
+                <p class="text-body">{{ __('Visibility, RSVP rules, and lifecycle. Edit invitation design from the button above.') }}</p>
+                <dl class="row mb-4">
+                    <dt class="col-sm-3">{{ __('Public list') }}</dt>
+                    <dd class="col-sm-9">{{ $event->is_public ? __('Yes') : __('No') }}</dd>
+                    <dt class="col-sm-3">{{ __('RSVP deadline') }}</dt>
+                    <dd class="col-sm-9">{{ $event->rsvp_deadline?->timezone(config('app.timezone'))->translatedFormat('j M Y, g:i A') ?: __('None') }}</dd>
+                    <dt class="col-sm-3">{{ __('Plus-ones') }}</dt>
+                    <dd class="col-sm-9">{{ $event->allow_plus_ones ? __('Allowed') : __('Off') }}@if ($event->max_plus_ones !== null) · {{ __('max :count', ['count' => $event->max_plus_ones]) }}@endif</dd>
+                    <dt class="col-sm-3">{{ __('Max attendance') }}</dt>
+                    <dd class="col-sm-9">{{ $event->max_attendance ?? __('Unlimited') }}</dd>
+                    <dt class="col-sm-3">{{ __('Signup link') }}</dt>
+                    <dd class="col-sm-9"><code class="text-break">{{ $event->registrationUrl() }}</code></dd>
+                </dl>
+                <div class="d-flex flex-wrap gap-2">
+                    @if (! $event->status->isTerminal())
+                        <form method="POST" action="{{ route('events.status.update', $event) }}" data-emca-confirm="{{ __('Cancel this event? Guests will no longer be able to RSVP.') }}">
+                            @csrf
+                            <input type="hidden" name="status" value="{{ \App\EventStatus::Cancelled->value }}">
+                            <button type="submit" class="btn btn-outline-danger">{{ __('Cancel event') }}</button>
+                        </form>
+                        <form method="POST" action="{{ route('events.status.update', $event) }}" data-emca-confirm="{{ __('Archive this event?') }}">
+                            @csrf
+                            <input type="hidden" name="status" value="{{ \App\EventStatus::Archived->value }}">
+                            <button type="submit" class="btn btn-outline-secondary">{{ __('Archive event') }}</button>
+                        </form>
+                    @elseif ($event->status === \App\EventStatus::Cancelled)
+                        <form method="POST" action="{{ route('events.status.update', $event) }}">
+                            @csrf
+                            <input type="hidden" name="status" value="{{ \App\EventStatus::Draft->value }}">
+                            <button type="submit" class="btn btn-outline-primary">{{ __('Restore as draft') }}</button>
+                        </form>
+                    @endif
+                </div>
+            </div>
         </div>
     </section>
 @endsection

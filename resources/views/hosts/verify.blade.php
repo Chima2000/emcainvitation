@@ -9,11 +9,11 @@
         <div class="col-xl-6">
             <div class="card">
                 <div class="card-body">
-                    <form method="POST" action="{{ route('become-host.verify.store') }}">
+                    <form method="POST" action="{{ route('become-host.verify.store') }}" data-otp-auto-submit>
                         @csrf
                         <div class="mb-3">
                             <label class="form-label" for="code">{{ __('SMS code') }}</label>
-                            <input type="text" class="form-control text-center fs-4 fw-semibold @error('code') is-invalid @enderror" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" required autofocus>
+                            <input type="text" class="form-control text-center fs-4 fw-semibold @error('code') is-invalid @enderror" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" required autofocus data-otp-input>
                             @error('code')
                                 <div class="invalid-feedback d-block">{{ $message }}</div>
                             @enderror

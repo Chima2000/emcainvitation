@@ -60,9 +60,42 @@
     text-align: center;
 }
 
-.emca-create-event-preview,
-.emca-create-event-preview .jp-card__body {
-    min-height: 28rem;
+.emca-create-event-preview:not(.jp-card--scene):not(.jp-card--placed) .jp-card__body,
+.emca-create-event-preview:not(.jp-card--scene):not(.jp-card--placed) {
+    min-height: 34rem;
+}
+
+.jp-card__is-placeholder {
+    opacity: 0.42;
+    color: color-mix(in srgb, var(--jp-ink, #16171a) 55%, transparent);
+    font-weight: 400;
+}
+
+.jp-card__invite,
+.jp-card__guest-titles,
+.jp-card__closing,
+.jp-card__contact {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.35;
+}
+
+.jp-card__guest-titles {
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    font-size: 0.78rem;
+}
+
+.jp-card__closing {
+    font-style: italic;
+}
+
+.jp-card__contact {
+    font-size: 0.82rem;
+}
+
+.jp-card--sample .jp-card__body {
+    opacity: 0.55;
 }
 
 .jp-card__kicker {
@@ -630,6 +663,7 @@
     display: none;
 }
 
+.jp-card--scene-canva { --scene-pad: 16% 10% 18%; }
 .jp-card--scene-silk { --scene-pad: 16% 11% 28%; }
 .jp-card--scene-balloons { --scene-pad: 12% 10% 34%; }
 .jp-card--scene-gala { --scene-pad: 18% 8% 16%; }
@@ -845,4 +879,138 @@
     letter-spacing: 0;
     text-transform: none;
     text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+}
+
+.jp-card--placed {
+    aspect-ratio: 3 / 4.2;
+    container-type: inline-size;
+    background-color: var(--jp-paper);
+}
+
+.jp-card--placed[style*='--jp-bg'] {
+    background-image: var(--jp-bg);
+    background-position: center;
+    background-size: cover;
+}
+
+.jp-card--placed .jp-card__frame,
+.jp-card--placed .jp-card__bloom {
+    display: none;
+}
+
+.jp-card--placed .jp-card__body,
+.jp-card--compact.jp-card--placed .jp-card__body,
+.jp-card--placed[style*='--jp-bg'] .jp-card__body,
+.jp-card--compact.jp-card--placed[style*='--jp-bg'] .jp-card__body {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    gap: 0;
+    justify-content: flex-start;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    background: none;
+}
+
+.jp-card--placed [data-card-slot] {
+    position: absolute;
+    z-index: 3;
+    box-sizing: border-box;
+    margin: 0;
+    max-width: none;
+}
+
+.jp-card--placed .jp-card__details,
+.jp-card--placed .jp-card__footer {
+    display: flex;
+    flex-direction: column;
+    align-items: inherit;
+    gap: 0.35rem;
+}
+
+.jp-card--placed .jp-card__footer {
+    align-items: center;
+}
+
+.jp-card--placed.is-editing [data-card-slot] {
+    cursor: move;
+    outline: 1px dashed color-mix(in srgb, var(--jp-accent) 55%, transparent);
+    outline-offset: 2px;
+    touch-action: none;
+}
+
+.jp-card--placed.is-editing [data-card-slot].is-active {
+    outline: 2px solid var(--jp-accent);
+    background: color-mix(in srgb, var(--jp-paper) 55%, transparent);
+}
+
+.jp-card--placed [data-card-slot][style*='height:'] {
+    overflow: hidden;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize {
+    position: absolute;
+    z-index: 4;
+    width: 0.85rem;
+    height: 0.85rem;
+    padding: 0;
+    border: 2px solid var(--jp-accent);
+    border-radius: 0.15rem;
+    background: var(--jp-paper, #fff);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--jp-ink, #111) 12%, transparent);
+    appearance: none;
+    touch-action: none;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--n {
+    top: -0.4rem;
+    left: 50%;
+    transform: translateX(-50%);
+    cursor: ns-resize;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--s {
+    bottom: -0.4rem;
+    left: 50%;
+    transform: translateX(-50%);
+    cursor: ns-resize;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--e {
+    top: 50%;
+    right: -0.4rem;
+    transform: translateY(-50%);
+    cursor: ew-resize;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--w {
+    top: 50%;
+    left: -0.4rem;
+    transform: translateY(-50%);
+    cursor: ew-resize;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--ne {
+    top: -0.4rem;
+    right: -0.4rem;
+    cursor: nesw-resize;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--nw {
+    top: -0.4rem;
+    left: -0.4rem;
+    cursor: nwse-resize;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--se {
+    right: -0.4rem;
+    bottom: -0.4rem;
+    cursor: nwse-resize;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--sw {
+    left: -0.4rem;
+    bottom: -0.4rem;
+    cursor: nesw-resize;
 }

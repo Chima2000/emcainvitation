@@ -8,6 +8,7 @@ use App\Models\Event;
 use App\PledgeStatus;
 use App\RsvpStatus;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class EventController extends Controller
@@ -65,5 +66,28 @@ class EventController extends Controller
             'spent' => (int) -$event->walletTransactions()->sum('amount'),
             'pledged' => (int) $event->pledges()->where('status', PledgeStatus::Received)->sum('amount'),
         ]);
+    }
+
+    public function verify(Request $request, Event $event): RedirectResponse
+    {
+        $event->update([
+            'status' => EventStatus::Published,
+            'admin_verified_at' => now(),
+            'admin_verified_by' => $request->user()->id,
+        ]);
+
+        return back()->with('status', __('Event verified and published.'));
+    }
+
+    public function reject(Request $request, Event $event): RedirectResponse
+    {
+        $event->update([
+            'status' => EventStatus::Draft,
+            'admin_verified_at' => null,
+            'admin_verified_by' => null,
+            'is_public' => false,
+        ]);
+
+        return back()->with('status', __('Publish request returned to draft. The host can edit and submit again.'));
     }
 }

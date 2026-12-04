@@ -2,6 +2,8 @@
 
 use App\Models\Event;
 use App\Models\User;
+use App\PaymentMethod;
+use App\SubscriptionPeriod;
 use App\UserRole;
 use Illuminate\Support\Facades\Hash;
 
@@ -59,6 +61,10 @@ test('the registration page shows the photo wall behind the card', function () {
         ->assertSee('name="phone"', false)
         ->assertSee('name="email"', false)
         ->assertSee('name="password"', false)
+        ->assertSee('data-password-strength', false)
+        ->assertSee(__('Weak'), false)
+        ->assertSee(__('Medium'), false)
+        ->assertSee(__('Strong'), false)
         ->assertSee('name="password_confirmation"', false)
         ->assertSee(__('Repeat password'), false)
         ->assertDontSee(__('Step 1 of 2'), false)
@@ -74,11 +80,32 @@ test('a guest registers an account and must complete location details before usi
         'email' => 'amina@example.com',
         'password' => 'Secret@12',
         'password_confirmation' => 'Secret@12',
+        'terms' => '1',
         'role' => 'super_admin',
         'name' => '<script>alert(1)</script>',
     ]);
 
-    $response->assertRedirect(route('profile.edit'));
+    $response->assertRedirect(route('register.profile'));
+    expect(User::query()->count())->toBe(0);
+    $this->assertGuest();
+
+    $this->put(route('register.profile.update'), [
+        'country' => 'Tanzania',
+        'region' => 'Arusha',
+        'district' => 'Meru District',
+        'ward' => 'Akheri',
+        'street' => 'Nkoaranga Road',
+        'address_line' => 'Near the market',
+    ])->assertRedirect(route('register.subscription'));
+
+    expect(User::query()->count())->toBe(0);
+
+    $this->post(route('register.subscription.payment'), [
+        'period' => SubscriptionPeriod::Month->value,
+        'method' => PaymentMethod::Mpesa->value,
+        'reference' => 'QK71AUTHTEST',
+        'payer_phone' => '0692586046',
+    ])->assertRedirect(route('subscription.index'));
 
     $user = User::query()->where('email', 'amina@example.com')->first();
 
@@ -88,31 +115,15 @@ test('a guest registers an account and must complete location details before usi
         ->and($user->name)->toBe('Amina Mwangi')
         ->and($user->phone)->toBe('+255692586046')
         ->and($user->role)->toBe(UserRole::Host)
-        ->and($user->profile_completed_at)->toBeNull()
-        ->and(Hash::check('Secret@12', $user->password))->toBeTrue();
-
-    $this->assertAuthenticatedAs($user);
-
-    $this->get(route('dashboard'))
-        ->assertRedirect(route('profile.edit'));
-
-    $this->put(route('profile.update'), [
-        'country' => 'Tanzania',
-        'region' => 'Arusha',
-        'district' => 'Meru District',
-        'ward' => 'Akheri',
-        'street' => 'Nkoaranga Road',
-        'address_line' => 'Near the market',
-    ])->assertRedirect(route('dashboard'));
-
-    $user->refresh();
-
-    expect($user->country)->toBe('Tanzania')
+        ->and($user->country)->toBe('Tanzania')
         ->and($user->region)->toBe('Arusha')
         ->and($user->district)->toBe('Meru District')
         ->and($user->ward)->toBe('Akheri')
         ->and($user->street)->toBe('Nkoaranga Road')
-        ->and($user->hasCompletedProfile())->toBeTrue();
+        ->and($user->hasCompletedProfile())->toBeTrue()
+        ->and(Hash::check('Secret@12', $user->password))->toBeTrue();
+
+    $this->assertAuthenticatedAs($user);
 
     $this->get(route('dashboard'))
         ->assertRedirect(route('subscription.index'));
@@ -133,6 +144,7 @@ test('registration requires first name, last name, phone, email, and password', 
             'phone' => 'Sehemu ya simu inahitajika.',
             'email' => 'Sehemu ya barua pepe inahitajika.',
             'password' => 'Sehemu ya nenosiri inahitajika.',
+            'terms' => __('Please read and accept the terms and conditions.'),
         ]);
 
     $this->assertGuest();
@@ -147,6 +159,7 @@ test('registration stays on the form when the repeated password does not match',
             'email' => 'amina@example.com',
             'password' => 'Secret@12',
             'password_confirmation' => 'different',
+            'terms' => '1',
         ])
         ->assertRedirect(route('register'))
         ->assertSessionHasErrors([
@@ -166,13 +179,12 @@ test('registration normalizes a valid local phone number to +255', function () {
             'email' => 'amina@example.com',
             'password' => 'Secret@12',
             'password_confirmation' => 'Secret@12',
+            'terms' => '1',
         ])
-        ->assertRedirect(route('profile.edit'));
+        ->assertRedirect(route('register.profile'));
 
-    $this->assertDatabaseHas('users', [
-        'email' => 'amina@example.com',
-        'phone' => '+255712345678',
-    ]);
+    expect(session('pending_registration.phone'))->toBe('+255712345678')
+        ->and(User::query()->count())->toBe(0);
 });
 
 test('registration rejects a local phone number with an invalid length', function () {
@@ -184,6 +196,7 @@ test('registration rejects a local phone number with an invalid length', functio
             'email' => 'amina@example.com',
             'password' => 'Secret@12',
             'password_confirmation' => 'Secret@12',
+            'terms' => '1',
         ])
         ->assertRedirect(route('register'))
         ->assertSessionHasErrors([
@@ -207,6 +220,7 @@ test('registration rejects an email address that is already in use', function ()
             'email' => 'amina@example.com',
             'password' => 'Secret@12',
             'password_confirmation' => 'Secret@12',
+            'terms' => '1',
         ])
         ->assertRedirect(route('register'))
         ->assertSessionHasErrors([
@@ -263,7 +277,6 @@ test('a host sees the admin panel shell', function () {
         ->assertSee(route('events.show', $event).'#vendors', false)
         ->assertSeeInOrder([
             'data-emca-event-link="design"',
-            'data-emca-event-link="edit"',
             'data-emca-event-link="check-in"',
             'data-emca-event-link="guests"',
             'data-emca-event-link="committees"',
@@ -274,6 +287,10 @@ test('a host sees the admin panel shell', function () {
             'data-emca-event-link="tasks"',
             'data-emca-event-link="vendors"',
         ], false)
+        ->assertDontSee('data-emca-event-link="edit"', false)
+        ->assertSee(__('Edit invitation'))
+        ->assertDontSee(__('Design the card'))
+        ->assertDontSee(__('Edit event'))
         ->assertDontSee('menu-link active open', false)
         ->assertDontSee('>Harusi ya Amina</span>', false);
 

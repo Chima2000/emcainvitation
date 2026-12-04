@@ -9,6 +9,16 @@
 @endsection
 
 @section('actions')
+    @if ($event->status === \App\EventStatus::PendingReview)
+        <form method="POST" action="{{ route('admin.events.reject', $event) }}" class="d-inline">
+            @csrf
+            <button type="submit" class="btn btn-outline-light btn-shadow waves-effect">{{ __('Return to draft') }}</button>
+        </form>
+        <form method="POST" action="{{ route('admin.events.verify', $event) }}" class="d-inline">
+            @csrf
+            <button type="submit" class="btn btn-primary btn-shadow waves-effect">{{ __('Verify and publish') }}</button>
+        </form>
+    @endif
     @if ($event->user)
         <a href="{{ route('admin.users.show', $event->user) }}" class="btn btn-outline-light btn-shadow waves-effect">
             <i class="fi fi-rr-user me-1"></i> {{ $event->user->name }}
@@ -57,7 +67,14 @@
                         <dt class="col-5 text-body fw-normal">{{ __('Venue') }}</dt>
                         <dd class="col-7 mb-0">{{ $event->venue }}</dd>
                         <dt class="col-5 text-body fw-normal">{{ __('Status') }}</dt>
-                        <dd class="col-7 mb-0"><span class="badge bg-light text-dark">{{ $event->status->label() }}</span></dd>
+                        <dd class="col-7 mb-0">
+                            <span class="badge bg-light text-dark">{{ $event->status->label() }}</span>
+                            @if ($event->admin_verified_at)
+                                <small class="d-block text-body mt-1">{{ __('Verified :when', ['when' => $event->admin_verified_at->diffForHumans()]) }}</small>
+                            @elseif ($event->status === \App\EventStatus::PendingReview)
+                                <small class="d-block text-warning mt-1">{{ __('Needs admin verification before publish.') }}</small>
+                            @endif
+                        </dd>
                         <dt class="col-5 text-body fw-normal">{{ __('Card design') }}</dt>
                         <dd class="col-7 mb-0">{{ $event->template?->name ?? __('Default design') }}</dd>
                         <dt class="col-5 text-body fw-normal">{{ __('Replies') }}</dt>

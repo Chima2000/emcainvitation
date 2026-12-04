@@ -28,12 +28,54 @@ class InvitationController extends Controller
     public function rsvp(RsvpRequest $request, string $token): RedirectResponse
     {
         $guest = $this->guest($token);
+        $guest->load('event');
+        $event = $guest->event;
         $status = $request->enum('rsvp_status', RsvpStatus::class);
+
+        if (! $event->rsvpIsOpen()) {
+            return redirect()
+                ->route('invitations.show', $guest->token)
+                ->withErrors(['rsvp_status' => __('RSVP is closed for this event.')]);
+        }
+
+        $partySize = $status === RsvpStatus::Attending
+            ? $request->integer('party_size')
+            : (int) $guest->party_size;
+
+        if ($status === RsvpStatus::Attending) {
+            $plusOnes = max(0, $partySize - 1);
+
+            if (! $event->allow_plus_ones && $partySize > 1) {
+                return back()->withInput()->withErrors([
+                    'party_size' => __('Plus-ones are not allowed for this event.'),
+                ]);
+            }
+
+            if ($event->max_plus_ones !== null && $plusOnes > $event->max_plus_ones) {
+                return back()->withInput()->withErrors([
+                    'party_size' => __('You can bring at most :count plus-one(s).', [
+                        'count' => $event->max_plus_ones,
+                    ]),
+                ]);
+            }
+
+            $currentContribution = $guest->rsvp_status === RsvpStatus::Attending
+                ? (int) $guest->party_size
+                : 0;
+
+            if ($event->max_attendance !== null
+                && ($event->attendingHeadcount() - $currentContribution + $partySize) > $event->max_attendance
+            ) {
+                return back()->withInput()->withErrors([
+                    'party_size' => __('This event is at capacity.'),
+                ]);
+            }
+        }
 
         $guest->rsvp_status = $status;
 
         if ($status === RsvpStatus::Attending) {
-            $guest->party_size = $request->integer('party_size');
+            $guest->party_size = $partySize;
         }
 
         $guest->save();

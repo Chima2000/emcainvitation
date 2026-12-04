@@ -18,8 +18,25 @@ return [
 
     'event_statuses' => [
         'draft' => 'Draft',
+        'pending_payment' => 'Waiting for payment',
+        'pending_review' => 'Waiting for admin verification',
         'published' => 'Published',
         'completed' => 'Completed',
+        'cancelled' => 'Cancelled',
+        'archived' => 'Archived',
+    ],
+
+    'payment_intent_statuses' => [
+        'pending' => 'Pending',
+        'processing' => 'Processing',
+        'paid' => 'Paid',
+        'failed' => 'Failed',
+        'cancelled' => 'Cancelled',
+    ],
+
+    'payment_intent_purposes' => [
+        'wallet_top_up' => 'Wallet top-up',
+        'package_purchase' => 'Package purchase',
     ],
 
     'genders' => [

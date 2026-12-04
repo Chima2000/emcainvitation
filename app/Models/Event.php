@@ -7,6 +7,9 @@ use App\CardLayout;
 use App\Casts\EventCategorySlug;
 use App\EventStatus;
 use App\MessagePurpose;
+use App\RsvpStatus;
+use App\Support\CardTextSlots;
+use App\Support\EventModules;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -15,19 +18,42 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 #[Fillable([
+    'public_id',
+    'registration_token',
     'invitation_template_id',
     'title',
+    'description',
     'type',
     'status',
     'host_name',
     'host_name_is_organization',
     'partner_name',
+    'kicker',
     'headline',
+    'invite_line',
+    'guest_title_line',
     'message',
+    'closing_line',
+    'contact_line',
     'venue',
+    'address',
+    'maps_url',
+    'latitude',
+    'longitude',
+    'cover_path',
     'event_date',
+    'starts_at',
+    'ends_at',
+    'rsvp_deadline',
+    'allow_plus_ones',
+    'max_plus_ones',
+    'max_attendance',
+    'special_instructions',
+    'meal_preferences_enabled',
+    'gift_registry_url',
     'dress_code',
     'bride_name',
     'groom_name',
@@ -40,6 +66,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'dress_code_colors',
     'card_design',
     'is_public',
+    'enabled_modules',
+    'admin_verified_at',
+    'admin_verified_by',
     'auto_reminder',
     'reminder_days',
     'auto_reminder_sent_at',
@@ -51,6 +80,22 @@ class Event extends Model
     /** @use HasFactory<EventFactory> */
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        static::creating(function (Event $event): void {
+            $event->public_id ??= (string) Str::ulid();
+            $event->registration_token ??= Str::random(40);
+            $event->enabled_modules = EventModules::normalize(
+                is_array($event->enabled_modules) ? $event->enabled_modules : null
+            );
+        });
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'public_id';
+    }
+
     /**
      * @return array<string, string>
      */
@@ -60,10 +105,21 @@ class Event extends Model
             'type' => EventCategorySlug::class,
             'status' => EventStatus::class,
             'event_date' => 'datetime',
+            'starts_at' => 'datetime',
+            'ends_at' => 'datetime',
+            'rsvp_deadline' => 'datetime',
+            'allow_plus_ones' => 'boolean',
+            'max_plus_ones' => 'integer',
+            'max_attendance' => 'integer',
+            'meal_preferences_enabled' => 'boolean',
+            'latitude' => 'float',
+            'longitude' => 'float',
             'host_name_is_organization' => 'boolean',
             'dress_code_colors' => 'array',
             'card_design' => 'array',
             'is_public' => 'boolean',
+            'enabled_modules' => 'array',
+            'admin_verified_at' => 'datetime',
             'auto_reminder' => 'boolean',
             'reminder_days' => 'integer',
             'auto_reminder_sent_at' => 'datetime',
@@ -73,6 +129,109 @@ class Event extends Model
             'package_price_paid' => 'integer',
             'package_purchased_at' => 'datetime',
         ];
+    }
+
+    public function isOngoing(): bool
+    {
+        if ($this->status !== EventStatus::Published) {
+            return false;
+        }
+
+        $starts = $this->starts_at ?? $this->event_date;
+        $ends = $this->ends_at;
+
+        if ($starts === null) {
+            return false;
+        }
+
+        if ($starts->isFuture()) {
+            return false;
+        }
+
+        return $ends === null || $ends->isFuture();
+    }
+
+    public function rsvpIsOpen(): bool
+    {
+        if ($this->rsvp_deadline !== null && $this->rsvp_deadline->isPast()) {
+            return false;
+        }
+
+        return ! ($this->status?->isTerminal() ?? false);
+    }
+
+    public function attendingHeadcount(): int
+    {
+        return (int) $this->guests()
+            ->where('rsvp_status', RsvpStatus::Attending)
+            ->sum('party_size');
+    }
+
+    public function hasAttendanceCapacity(int $partySize = 1): bool
+    {
+        if ($this->max_attendance === null) {
+            return true;
+        }
+
+        return ($this->attendingHeadcount() + $partySize) <= $this->max_attendance;
+    }
+
+    /**
+     * Keep event_date in sync when starts_at is the primary schedule field.
+     */
+    public function syncScheduleFromStartsAt(): void
+    {
+        if ($this->starts_at !== null) {
+            $this->event_date = $this->starts_at;
+        }
+    }
+
+    public function moduleEnabled(string $key): bool
+    {
+        return EventModules::enabled($this->enabled_modules, $key);
+    }
+
+    public function registrationUrl(): string
+    {
+        return route('events.register.show', $this->registration_token);
+    }
+
+    public function rotateRegistrationToken(): void
+    {
+        $this->forceFill(['registration_token' => Str::random(40)])->save();
+    }
+
+    public function isAdminVerified(): bool
+    {
+        return $this->admin_verified_at !== null;
+    }
+
+    /**
+     * Hosts save a draft or submit for admin verification. They never publish themselves.
+     */
+    public function statusForHostSave(string $intent = 'draft'): EventStatus
+    {
+        if ($intent === 'submit') {
+            return EventStatus::PendingReview;
+        }
+
+        if ($this->exists && $this->status === EventStatus::Published) {
+            return EventStatus::Published;
+        }
+
+        if ($this->exists && $this->status === EventStatus::Completed) {
+            return EventStatus::Completed;
+        }
+
+        return EventStatus::Draft;
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function verifiedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'admin_verified_by');
     }
 
     /**
@@ -269,14 +428,6 @@ class Event extends Model
             $lines[] = __('Vows at :place', ['place' => $this->ceremony_place]);
         }
 
-        if (filled($this->reception_venue)) {
-            $lines[] = __('Reception at :place', ['place' => $this->reception_venue]);
-        }
-
-        if (filled($this->reception_time)) {
-            $lines[] = __('Reception time: :time', ['time' => $this->reception_time]);
-        }
-
         if (filled($this->arrive_by)) {
             $lines[] = __('Arrive by :time', ['time' => $this->arrive_by]);
         }
@@ -322,10 +473,20 @@ class Event extends Model
         if (! $usingTemplateArt) {
             $design['portrait_url'] = null;
             $design['portrait_slot'] = null;
-            $design['scene'] = null;
+            // Canva exports are full-bleed artwork; keep the scene layout so the picture is visible.
+            $design['scene'] = filled($custom['canva_design_id'] ?? null) ? 'canva' : null;
         } elseif (filled($custom['portrait_path'] ?? null)) {
             $design['portrait_url'] = '/storage/'.ltrim(str_replace('\\', '/', $custom['portrait_path']), '/');
         }
+
+        $slotSource = isset($custom['text_slots']) && is_array($custom['text_slots'])
+            ? $custom['text_slots']
+            : (is_array($design['text_slots'] ?? null) ? $design['text_slots'] : null);
+
+        $design['text_slots'] = InvitationTemplate::placedTextSlots(
+            CardTextSlots::normalize($slotSource),
+            is_string($design['scene'] ?? null) ? $design['scene'] : null,
+        );
 
         return $design;
     }
@@ -361,6 +522,10 @@ class Event extends Model
 
     public function cardKicker(): string
     {
+        if (filled($this->kicker)) {
+            return $this->kicker;
+        }
+
         return $this->template?->category?->label() ?? $this->type?->label() ?? __('Invitation');
     }
 

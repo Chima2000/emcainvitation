@@ -58,6 +58,12 @@
                                     </select>
                                 </x-field>
                             </div>
+                            <div class="col-md-6 d-flex align-items-end">
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" value="1" id="is_vip" name="is_vip" @checked(old('is_vip', $guest->is_vip))>
+                                    <label class="form-check-label" for="is_vip">{{ __('VIP guest') }}</label>
+                                </div>
+                            </div>
                         </div>
                         <x-field name="notes" label="{{ __('Notes') }}">
                             <textarea id="notes" name="notes" rows="3" class="form-control">{{ old('notes', $guest->notes) }}</textarea>

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\InitiatePaymentIntent;
+use App\Actions\NotifyAdminsOfPendingTopUps;
 use App\Http\Requests\StoreTopUpRequest;
 use App\Models\ServiceRate;
 use App\PaymentMethod;
@@ -35,9 +37,12 @@ class WalletController extends Controller
         ]);
     }
 
-    public function store(StoreTopUpRequest $request): RedirectResponse
-    {
-        $request->user()->topUpRequests()->create($request->safe()->only([
+    public function store(
+        StoreTopUpRequest $request,
+        NotifyAdminsOfPendingTopUps $notifyAdminsOfPendingTopUps,
+        InitiatePaymentIntent $initiatePaymentIntent,
+    ): RedirectResponse {
+        $topUp = $request->user()->topUpRequests()->create($request->safe()->only([
             'amount',
             'method',
             'reference',
@@ -45,9 +50,21 @@ class WalletController extends Controller
             'note',
         ]));
 
+        $intent = $initiatePaymentIntent->forTopUp($request->user(), $topUp, [
+            'method' => $topUp->method->value,
+            'reference' => $topUp->reference,
+        ]);
+
+        $notifyAdminsOfPendingTopUps->handle($topUp);
+
+        if ($intent->checkout_url) {
+            return redirect()
+                ->away($intent->checkout_url);
+        }
+
         return redirect()
             ->route('wallet.index')
-            ->with('status', __('Thanks! We received your top-up of TZS :amount. It shows in your wallet as soon as we confirm the payment.', [
+            ->with('status', __('Thanks! We received your top-up of TZS :amount. It shows in your wallet after gateway or admin verification.', [
                 'amount' => number_format($request->integer('amount')),
             ]));
     }

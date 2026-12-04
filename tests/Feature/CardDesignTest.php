@@ -6,6 +6,7 @@ use App\Models\Event;
 use App\Models\Guest;
 use App\Models\InvitationTemplate;
 use App\Models\User;
+use App\Support\CardTextSlots;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -23,25 +24,21 @@ function harusiGoldTemplate(): InvitationTemplate
     ]);
 }
 
-/**
- * @param  array<string, mixed>  $overrides
- * @return array<string, mixed>
- */
-function cardDesignForm(InvitationTemplate $template, array $overrides = []): array
-{
-    return [
-        'invitation_template_id' => $template->id,
-        'paper' => $template->paper,
-        'ink' => $template->ink,
-        'accent' => $template->accent,
-        'font' => $template->font->value,
-        'layout' => $template->layout->value,
-        'headline' => '',
-        'message' => '',
-        'dress_code' => '',
-        ...$overrides,
-    ];
-}
+test('edit event redirects into the merged invitation editor', function () {
+    $host = User::factory()->create();
+    $event = Event::factory()->for($host)->create();
+
+    $this->actingAs($host)
+        ->get(route('events.edit', $event))
+        ->assertRedirect(route('events.design.edit', $event));
+
+    $this->actingAs($host)
+        ->get(route('events.show', $event))
+        ->assertOk()
+        ->assertSee(__('Edit invitation'))
+        ->assertDontSee(__('Design the card'))
+        ->assertDontSee(__('Edit event'));
+});
 
 test('an event on a template shows the template look and default wording to guests', function () {
     $template = harusiGoldTemplate();
@@ -51,7 +48,9 @@ test('an event on a template shows the template look and default wording to gues
     $this->get(route('invitations.show', $guest->token))
         ->assertOk()
         ->assertSee('jp-card--elegant', false)
+        ->assertSee('jp-card--placed', false)
         ->assertSee('--jp-accent: #b8860b', false)
+        ->assertSee('top:'.CardTextSlots::defaults()['details']['top'].'%', false)
         ->assertSee('Mnakaribishwa kwa furaha')
         ->assertSee('Tafadhali thibitisha mapema.');
 });
@@ -91,25 +90,32 @@ test('a host customises colours, font, layout, picture and words on top of a tem
     $host = User::factory()->create();
     $event = Event::factory()->for($host)->create(['invitation_template_id' => $template->id]);
     $guest = Guest::factory()->for($event)->create();
+    $slots = CardTextSlots::defaults();
+    $slots['headline'] = ['top' => 68.0, 'left' => 14.0, 'width' => 72.0, 'align' => 'right'];
 
     $this->actingAs($host)
         ->get(route('events.design.edit', $event))
         ->assertOk()
         ->assertSee('Harusi Gold')
-        ->assertSee(__('Design in Canva'))
-        ->assertSee(__('Open Canva'))
+        ->assertSee(__('Edit card in Canva'))
+        ->assertSee(__('Event details'))
+        ->assertSee(__('Artwork'))
+        ->assertSee(__('Text positions'))
+        ->assertSee(__('Edit invitation'))
+        ->assertSee('jp-card--placed', false)
         ->assertDontSee(__('View more'))
         ->assertSee('name="font"', false)
         ->assertSee('name="background"', false);
 
     $this->actingAs($host)
-        ->put(route('events.design.update', $event), cardDesignForm($template, [
+        ->put(route('events.design.update', $event), invitationDesignForm($event, $template, [
             'accent' => '#2E7D32',
             'font' => CardFont::GreatVibes->value,
             'layout' => CardLayout::Modern->value,
             'headline' => 'Karibu kwenye harusi yetu',
             'message' => 'Mavazi ya kijani.',
             'background' => UploadedFile::fake()->image('couple.jpg', 800, 1100),
+            'text_slots' => $slots,
         ]))
         ->assertRedirect(route('events.design.edit', $event))
         ->assertSessionHasNoErrors();
@@ -123,20 +129,65 @@ test('a host customises colours, font, layout, picture and words on top of a tem
         'layout' => CardLayout::Modern->value,
     ])
         ->and($event->card_design)->not->toHaveKeys(['paper', 'ink'])
-        ->and($event->headline)->toBe('Karibu kwenye harusi yetu');
+        ->and($event->headline)->toBe('Karibu kwenye harusi yetu')
+        ->and($event->card_design['text_slots']['headline']['align'] ?? null)->toBe('right')
+        ->and($event->cardDesign()['text_slots']['headline']['top'] ?? null)->toBe(68.0);
 
     Storage::disk('public')->assertExists($backgroundPath);
 
     $this->get(route('invitations.show', $guest->token))
         ->assertOk()
+        ->assertSee('jp-card--placed', false)
         ->assertSee('jp-card--modern', false)
         ->assertSee('--jp-accent: #2e7d32', false)
         ->assertSee('--jp-paper: #fffaf0', false)
+        ->assertSee('top:68%', false)
+        ->assertSee('text-align:right', false)
         ->assertSee($backgroundPath, false)
         ->assertSee('Karibu kwenye harusi yetu')
         ->assertSee('Mavazi ya kijani.');
 
     expect($template->fresh()->accent)->toBe('#b8860b');
+});
+
+test('a host can set text positions while creating an event', function () {
+    $template = harusiGoldTemplate();
+    $host = User::factory()->create();
+    $slots = CardTextSlots::defaults();
+    $slots['headline'] = ['top' => 70.0, 'left' => 12.0, 'width' => 76.0, 'align' => 'left'];
+
+    $this->actingAs($host)
+        ->get(route('events.index', ['new' => 1]))
+        ->assertOk()
+        ->assertSee(__('Text positions'))
+        ->assertSee('data-create-slots', false)
+        ->assertSee('jp-card--placed', false);
+
+    $this->actingAs($host)
+        ->post(route('events.store'), [
+            'title' => 'Harusi ya Neema',
+            'type' => 'wedding',
+            'venue' => 'Arusha',
+            'event_date' => now()->addMonth()->format('Y-m-d H:i'),
+            'invitation_template_id' => $template->id,
+            'headline' => 'Karibu sana',
+            'text_slots' => $slots,
+        ])
+        ->assertRedirect();
+
+    $event = Event::query()->where('user_id', $host->id)->latest('id')->first();
+    $guest = Guest::factory()->for($event)->create();
+
+    expect($event)->not->toBeNull()
+        ->and($event->card_design['text_slots']['headline']['align'] ?? null)->toBe('left')
+        ->and($event->cardDesign()['text_slots']['headline']['top'] ?? null)->toBe(70.0);
+
+    $this->get(route('invitations.show', $guest->token))
+        ->assertOk()
+        ->assertSee('jp-card--placed', false)
+        ->assertSee('top:70%', false)
+        ->assertSee('text-align:left', false)
+        ->assertSee('Karibu sana');
 });
 
 test('the template stays in charge when the host keeps its values', function () {
@@ -145,17 +196,54 @@ test('the template stays in charge when the host keeps its values', function () 
     $event = Event::factory()->for($host)->create(['card_design' => ['accent' => '#000000']]);
 
     $this->actingAs($host)
-        ->put(route('events.design.update', $event), cardDesignForm($template, ['accent' => '#B8860B']))
+        ->put(route('events.design.update', $event), invitationDesignForm($event, $template, [
+            'accent' => '#B8860B',
+            'text_slots' => CardTextSlots::defaults(),
+        ]))
         ->assertSessionHasNoErrors();
 
     $event->refresh();
 
-    expect($event->card_design)->toBeNull()
+    expect($event->card_design)->not->toHaveKey('accent')
+        ->and($event->card_design['text_slots'] ?? null)->not->toBeNull()
         ->and($event->invitation_template_id)->toBe($template->id);
 
     $template->update(['accent' => '#123456']);
 
     expect($event->fresh()->cardDesign()['accent'])->toBe('#123456');
+});
+
+test('text positions are kept on the event invitation', function () {
+    $template = harusiGoldTemplate();
+    $host = User::factory()->create();
+    $event = Event::factory()->for($host)->create([
+        'invitation_template_id' => $template->id,
+        'card_design' => null,
+    ]);
+    $slots = CardTextSlots::defaults();
+    $slots['message'] = ['top' => 80.0, 'left' => 12.0, 'width' => 42.0, 'height' => 12.0, 'align' => 'center'];
+
+    $this->actingAs($host)
+        ->put(route('events.design.update', $event), invitationDesignForm($event, $template, [
+            'text_slots' => $slots,
+        ]))
+        ->assertSessionHasNoErrors();
+
+    $event->refresh();
+    $guest = Guest::factory()->for($event)->create();
+
+    expect((float) ($event->card_design['text_slots']['message']['top'] ?? 0))->toBe(80.0)
+        ->and((float) ($event->card_design['text_slots']['message']['width'] ?? 0))->toBe(42.0)
+        ->and((float) ($event->card_design['text_slots']['message']['height'] ?? 0))->toBe(12.0)
+        ->and((float) ($event->cardDesign()['text_slots']['message']['top'] ?? 0))->toBe(80.0)
+        ->and((float) ($event->cardDesign()['text_slots']['message']['width'] ?? 0))->toBe(42.0)
+        ->and((float) ($event->cardDesign()['text_slots']['message']['height'] ?? 0))->toBe(12.0);
+
+    $this->get(route('invitations.show', $guest->token))
+        ->assertOk()
+        ->assertSee('top:80%', false)
+        ->assertSee('width:42%', false)
+        ->assertSee('height:12%', false);
 });
 
 test('a host removes their own picture and the file is deleted', function () {
@@ -166,7 +254,7 @@ test('a host removes their own picture and the file is deleted', function () {
     $event = Event::factory()->for($host)->create(['invitation_template_id' => $template->id, 'card_design' => ['background_path' => $path]]);
 
     $this->actingAs($host)
-        ->put(route('events.design.update', $event), cardDesignForm($template, ['remove_background' => '1']))
+        ->put(route('events.design.update', $event), invitationDesignForm($event, $template, ['remove_background' => '1']))
         ->assertSessionHasNoErrors();
 
     Storage::disk('public')->assertMissing($path);
@@ -192,7 +280,7 @@ test('a host photo replaces the sample and stays in the same frame', function ()
         ->assertSee('card-templates/portraits/couple-formal.jpg', false);
 
     $this->actingAs($host)
-        ->put(route('events.design.update', $event), cardDesignForm($template, [
+        ->put(route('events.design.update', $event), invitationDesignForm($event, $template, [
             'portrait' => UploadedFile::fake()->image('ours.jpg'),
         ]))
         ->assertSessionHasNoErrors();
@@ -215,7 +303,7 @@ test('the design form rejects invalid colours and fonts', function () {
     $event = Event::factory()->for($host)->create();
 
     $this->actingAs($host)
-        ->put(route('events.design.update', $event), cardDesignForm($template, ['paper' => 'red', 'font' => 'comic-sans']))
+        ->put(route('events.design.update', $event), invitationDesignForm($event, $template, ['paper' => 'red', 'font' => 'comic-sans']))
         ->assertSessionHasErrors(['paper', 'font']);
 });
 
@@ -228,7 +316,7 @@ test('a host cannot design another host\'s card', function () {
         ->assertNotFound();
 
     $this->actingAs(User::factory()->create())
-        ->put(route('events.design.update', $event), cardDesignForm($template, ['accent' => '#000000']))
+        ->put(route('events.design.update', $event), invitationDesignForm($event, $template, ['accent' => '#000000']))
         ->assertNotFound();
 
     expect($event->fresh()->card_design)->toBeNull();
@@ -387,6 +475,7 @@ test('a new host keeps the chosen public card through location details', functio
         'email' => 'amina@example.com',
         'password' => 'Secret@12',
         'password_confirmation' => 'Secret@12',
+        'terms' => '1',
     ])->assertRedirect(route('profile.edit'));
 
     $this->put(route('profile.update'), [

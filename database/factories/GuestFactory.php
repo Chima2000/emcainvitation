@@ -24,6 +24,7 @@ class GuestFactory extends Factory
             'event_id' => Event::factory(),
             'name' => fake()->name(),
             'party_size' => 1,
+            'is_vip' => false,
             'rsvp_status' => RsvpStatus::Pending,
             'serial' => 'EM-'.fake()->unique()->numerify('######'),
             'token' => Str::random(40),
@@ -37,6 +38,13 @@ class GuestFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => [
             'rsvp_status' => RsvpStatus::Attending,
+        ]);
+    }
+
+    public function vip(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'is_vip' => true,
         ]);
     }
 }

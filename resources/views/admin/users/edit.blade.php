@@ -14,7 +14,7 @@
         <div class="col-xl-8">
             <div class="card">
                 <div class="card-body">
-                    <form method="POST" action="{{ route('admin.users.update', $user) }}" data-location-form data-location-url="{{ asset('data/tanzania-locations.json') }}">
+                    <form method="POST" action="{{ route('admin.users.update', $user) }}" data-location-form data-locations-base="{{ url('/locations') }}">
                         @csrf
                         @method('PUT')
                         @include('admin.users.fields', ['user' => $user])

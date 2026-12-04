@@ -44,10 +44,29 @@ test('the site footer links to both legal pages', function () {
         ->assertSee('Vigezo na masharti');
 });
 
-test('the registration form tells hosts which terms they accept', function () {
+test('the registration form asks hosts to accept the terms', function () {
     $this->get(route('register'))
         ->assertOk()
-        ->assertSee('Kufungua akaunti kunamaanisha unakubali')
+        ->assertSee('name="terms"', false)
+        ->assertSee('data-terms-accept', false)
+        ->assertSee(__('I have read and accept the'), false)
+        ->assertSee(__('Please read and accept the terms and conditions.'), false)
         ->assertSee(route('terms'), false)
         ->assertSee(route('privacy'), false);
+});
+
+test('registration is blocked until the terms are accepted', function () {
+    $this->from(route('register'))
+        ->post(route('register'), [
+            'first_name' => 'Amina',
+            'last_name' => 'Mwangi',
+            'phone' => '+255692586046',
+            'email' => 'amina@example.com',
+            'password' => 'Secret@12',
+            'password_confirmation' => 'Secret@12',
+        ])
+        ->assertRedirect(route('register'))
+        ->assertSessionHasErrors([
+            'terms' => __('Please read and accept the terms and conditions.'),
+        ]);
 });

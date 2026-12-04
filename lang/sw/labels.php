@@ -18,8 +18,25 @@ return [
 
     'event_statuses' => [
         'draft' => 'Rasimu',
+        'pending_payment' => 'Inasubiri malipo',
+        'pending_review' => 'Inasubiri uthibitisho wa msimamizi',
         'published' => 'Imechapishwa',
         'completed' => 'Imekamilika',
+        'cancelled' => 'Imefutwa',
+        'archived' => 'Imehifadhiwa',
+    ],
+
+    'payment_intent_statuses' => [
+        'pending' => 'Inasubiri',
+        'processing' => 'Inachakatwa',
+        'paid' => 'Imelipwa',
+        'failed' => 'Imeshindikana',
+        'cancelled' => 'Imefutwa',
+    ],
+
+    'payment_intent_purposes' => [
+        'wallet_top_up' => 'Kuongeza salio',
+        'package_purchase' => 'Kununua kifurushi',
     ],
 
     'genders' => [

@@ -523,8 +523,13 @@ html[data-admin-theme="emca"] .emca-admin-container {
 }
 
 html[data-admin-theme="emca"] .emca-header-badge {
-    font-size: 0.62rem;
-    padding: 0.25em 0.45em;
+    min-width: 1.15rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1;
+    padding: 0.28em 0.42em;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px rgba(148, 0, 0, 0.15);
 }
 
 html[data-admin-theme="emca"] .emca-dropdown-scroll {
@@ -999,15 +1004,77 @@ html[data-admin-theme="emca"][data-bs-theme="dark"] .emca-kpi .emca-kpi-icon.is-
     color: #ffffff;
 }
 
-html[data-admin-theme="emca"] .emca-method-option {
+.emca-method-option {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    min-height: 7.25rem;
+    margin: 0;
+    padding: 1rem;
+    overflow: hidden;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 1rem;
+    background:
+        linear-gradient(110deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.78) 42%, rgba(255, 255, 255, 0.28) 100%),
+        var(--emca-method-tint, #f8fafc);
     cursor: pointer;
-    transition: border-color 0.15s ease, background-color 0.15s ease;
+    isolation: isolate;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 
-html[data-admin-theme="emca"] .emca-method-option:hover,
-html[data-admin-theme="emca"] .emca-method-option:has(input:checked) {
-    border-color: #940000 !important;
-    background: rgba(148, 0, 0, 0.04);
+.emca-method-option::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background-image: var(--emca-method-logo);
+    background-repeat: no-repeat;
+    background-position: right -0.35rem center;
+    background-size: auto 78%;
+    opacity: 0.9;
+    pointer-events: none;
+}
+
+.emca-method-option::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: linear-gradient(90deg, var(--emca-method-tint, #f8fafc) 0%, rgba(255, 255, 255, 0.55) 48%, rgba(255, 255, 255, 0.08) 100%);
+    pointer-events: none;
+}
+
+.emca-method-option__radio,
+.emca-method-option__body {
+    position: relative;
+    z-index: 1;
+}
+
+.emca-method-option__radio {
+    flex-shrink: 0;
+    margin-top: 0.15rem;
+}
+
+.emca-method-option__body {
+    min-width: 0;
+    max-width: 68%;
+    color: #111827;
+}
+
+.emca-method-option__body small {
+    color: #334155;
+}
+
+.emca-method-option:hover {
+    border-color: var(--emca-method-accent, #940000);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    transform: translateY(-1px);
+}
+
+.emca-method-option:has(input:checked) {
+    border-color: var(--emca-method-accent, #940000);
+    box-shadow: 0 0 0 1px var(--emca-method-accent, #940000), 0 12px 28px rgba(15, 23, 42, 0.1);
 }
 
 html[data-admin-theme="emca"] .emca-wallet-chip {

@@ -16,6 +16,7 @@ class PledgeController extends Controller
 
     public function store(StorePledgeRequest $request, Event $event): RedirectResponse
     {
+        $this->requireEventModule($event, 'pledges');
         $event->pledges()->create($request->validated());
 
         return $this->pledgeBack(__('Pledge recorded.'));
@@ -23,6 +24,7 @@ class PledgeController extends Controller
 
     public function update(UpdatePledgeRequest $request, Event $event, Pledge $pledge): RedirectResponse
     {
+        $this->requireEventModule($event, 'pledges');
         $this->ownedChild($event, $pledge);
 
         $pledge->update($request->validated());

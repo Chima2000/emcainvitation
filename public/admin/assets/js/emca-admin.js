@@ -215,6 +215,12 @@
     const confirmModal = () => document.getElementById('emcaConfirmModal');
     let pendingForm = null;
 
+    const submitConfirmed = (form) => {
+        form.dataset.emcaConfirmed = '1';
+        form.requestSubmit();
+        delete form.dataset.emcaConfirmed;
+    };
+
     document.addEventListener('submit', (event) => {
         const form = event.target;
 
@@ -222,17 +228,37 @@
             return;
         }
 
+        event.preventDefault();
+
+        if (typeof window.emcaSwal?.fire === 'function') {
+            window.emcaSwal.fire({
+                icon: 'warning',
+                title: form.dataset.emcaConfirmTitle || undefined,
+                text: form.dataset.emcaConfirm,
+                showCancelButton: true,
+                confirmButtonColor: '#940000',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: form.dataset.emcaConfirmOk || 'Yes, continue',
+                cancelButtonText: form.dataset.emcaConfirmCancel || 'Cancel',
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    submitConfirmed(form);
+                }
+            });
+
+            return;
+        }
+
         const modal = confirmModal();
 
         if (!modal || !window.bootstrap?.Modal) {
-            if (!window.confirm(form.dataset.emcaConfirm)) {
-                event.preventDefault();
+            if (window.confirm(form.dataset.emcaConfirm)) {
+                submitConfirmed(form);
             }
 
             return;
         }
 
-        event.preventDefault();
         pendingForm = form;
         modal.querySelector('[data-emca-confirm-message]').textContent = form.dataset.emcaConfirm;
         window.bootstrap.Modal.getOrCreateInstance(modal).show();
@@ -246,8 +272,6 @@
         const form = pendingForm;
         pendingForm = null;
         window.bootstrap.Modal.getOrCreateInstance(confirmModal()).hide();
-        form.dataset.emcaConfirmed = '1';
-        form.requestSubmit();
-        delete form.dataset.emcaConfirmed;
+        submitConfirmed(form);
     });
 })();

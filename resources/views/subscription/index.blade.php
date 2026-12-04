@@ -152,34 +152,3 @@
     </div>
 @endsection
 
-@push('scripts')
-    <script>
-        (() => {
-            const form = document.querySelector('[data-subscription-form]');
-
-            if (!form) {
-                return;
-            }
-
-            const balance = Number(form.querySelector('[data-wallet-balance]')?.dataset.walletBalance ?? 0);
-            const walletButton = form.querySelector('[data-wallet-pay]');
-            const shortNote = form.querySelector('[data-wallet-short]');
-
-            const sync = () => {
-                const selected = form.querySelector('[name="period"]:checked');
-                const price = Number(selected?.dataset.price ?? 0);
-
-                form.querySelectorAll('[data-selected-price]').forEach((node) => {
-                    node.textContent = price.toLocaleString('en-US');
-                });
-
-                const canAfford = selected !== null && balance >= price;
-                walletButton.disabled = !canAfford;
-                shortNote.hidden = canAfford || selected === null;
-            };
-
-            form.addEventListener('change', sync);
-            sync();
-        })();
-    </script>
-@endpush

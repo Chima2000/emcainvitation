@@ -17,4 +17,9 @@ trait ManagesOwnedEvent
     {
         abort_unless($child->getAttribute('event_id') === $event->id, 404);
     }
+
+    protected function requireEventModule(Event $event, string $module): void
+    {
+        abort_unless($event->moduleEnabled($module), 404);
+    }
 }

@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 class IssueGuestPass
 {
     /**
-     * @param  array{name: string, phone?: ?string, email?: ?string, gender?: GuestGender|string|null, party_size?: int, rsvp_status?: RsvpStatus|string, notes?: ?string}  $attributes
+     * @param  array{name: string, phone?: ?string, email?: ?string, gender?: GuestGender|string|null, party_size?: int, table_name?: ?string, is_vip?: bool, rsvp_status?: RsvpStatus|string, notes?: ?string}  $attributes
      */
     public function handle(Event $event, array $attributes): Guest
     {
@@ -21,6 +21,8 @@ class IssueGuestPass
             'email' => $attributes['email'] ?? null,
             'gender' => $attributes['gender'] ?? null,
             'party_size' => $attributes['party_size'] ?? 1,
+            'table_name' => $attributes['table_name'] ?? null,
+            'is_vip' => (bool) ($attributes['is_vip'] ?? false),
             'rsvp_status' => $attributes['rsvp_status'] ?? RsvpStatus::Pending,
             'notes' => $attributes['notes'] ?? null,
         ]);

@@ -141,12 +141,11 @@
             </header>
 
             <div data-emca-sync="flash">
-                @if (session('status') || session('error'))
-                    <div @class(['emca-flash', 'emca-flash-error' => session('error')]) role="status" data-emca-dismiss>
-                        <i @class(['fa-solid', 'fa-circle-exclamation' => session('error'), 'fa-circle-check' => ! session('error')])></i>
-                        <span>{{ session('error') ?? session('status') }}</span>
-                        <button type="button" class="emca-flash-close" aria-label="{{ __('Close') }}"><i class="fa-regular fa-xmark"></i></button>
-                    </div>
+                @if (session('status'))
+                    <div class="d-none" data-emca-swal data-emca-swal-icon="success" data-emca-swal-title="{{ __('Saved') }}">{{ session('status') }}</div>
+                @endif
+                @if (session('error'))
+                    <div class="d-none" data-emca-swal data-emca-swal-icon="error" data-emca-swal-title="{{ __('Something went wrong') }}">{{ session('error') }}</div>
                 @endif
             </div>
 

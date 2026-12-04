@@ -30,6 +30,11 @@ return [
         'maximum_top_up' => (int) env('EMCA_MAXIMUM_TOP_UP', 10000000),
     ],
 
+    'payments' => [
+        'provider' => env('EMCA_PAYMENT_PROVIDER', 'manual'),
+        'webhook_secret' => env('EMCA_PAYMENT_WEBHOOK_SECRET', 'emca-local-payment-secret'),
+    ],
+
     'payment_accounts' => [
         'mpesa' => env('EMCA_PAY_MPESA', 'Lipa Namba 5123 4567 (EmCa Technologies)'),
         'airtel_money' => env('EMCA_PAY_AIRTEL', 'Lipa Namba 1234 5678 (EmCa Technologies)'),

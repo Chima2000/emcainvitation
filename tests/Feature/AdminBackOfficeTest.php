@@ -384,7 +384,7 @@ test('an external card is saved in the category the admin chooses', function () 
         ->get(route('admin.templates.index'))
         ->assertOk()
         ->assertSee(__('Open Canva'), false)
-        ->assertSee(__('You will be able to design this card in Canva and bring it back here. That connection is not open yet.'), false)
+        ->assertSee(__('Open Canva to design the card artwork. When you return, save the template to keep it.'), false)
         ->assertDontSee('name="canva_url"', false)
         ->assertSee('optgroup', false);
 });

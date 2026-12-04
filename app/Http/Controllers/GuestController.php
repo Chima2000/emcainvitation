@@ -24,7 +24,8 @@ class GuestController extends Controller
     public function store(StoreGuestRequest $request, Event $event, IssueGuestPass $issueGuestPass): RedirectResponse
     {
         $guest = $issueGuestPass->handle($event, [
-            ...$request->safe()->except(['rsvp_status']),
+            ...$request->safe()->except(['rsvp_status', 'is_vip', 'contact_id']),
+            'is_vip' => $request->boolean('is_vip'),
             'rsvp_status' => $request->enum('rsvp_status', RsvpStatus::class) ?? RsvpStatus::Pending,
         ]);
 
@@ -58,7 +59,8 @@ class GuestController extends Controller
         $this->ownedChild($event, $guest);
 
         $guest->update([
-            ...$request->safe()->except(['rsvp_status']),
+            ...$request->safe()->except(['rsvp_status', 'is_vip', 'contact_id']),
+            'is_vip' => $request->boolean('is_vip'),
             'rsvp_status' => $request->enum('rsvp_status', RsvpStatus::class) ?? $guest->rsvp_status,
         ]);
 

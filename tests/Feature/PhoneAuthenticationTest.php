@@ -2,6 +2,8 @@
 
 use App\Models\Event;
 use App\Models\User;
+use App\PaymentMethod;
+use App\SubscriptionPeriod;
 use App\UserRole;
 use Database\Seeders\SuperAdminSeeder;
 
@@ -12,7 +14,8 @@ test('the sign-in form asks for a phone number that starts with 0', function () 
         ->assertSee('name="phone"', false)
         ->assertSee('jumuika-phone-flag', false)
         ->assertSee('0692586046', false)
-        ->assertSee(__('Enter the number you use to sign in. It starts with 0, for example 0692586046.'), false)
+        ->assertDontSee(__('Enter the number you use to sign in. It starts with 0, for example 0692586046.'), false)
+        ->assertDontSee(__('Use more than 8 characters, with an uppercase letter, a number, and a symbol.'), false)
         ->assertSee('data-password-toggle', false)
         ->assertSee(__('Show password'), false)
         ->assertDontSee('name="email"', false);
@@ -48,8 +51,27 @@ test('registration stores a host and ignores a submitted role', function () {
         'email' => 'amina@example.com',
         'password' => 'Secret@12',
         'password_confirmation' => 'Secret@12',
+        'terms' => '1',
         'role' => UserRole::SuperAdmin->value,
-    ])->assertRedirect(route('profile.edit'));
+    ])->assertRedirect(route('register.profile'));
+
+    expect(session('pending_registration.phone'))->toBe('+255712345678')
+        ->and(session('pending_registration.email'))->toBe('amina@example.com')
+        ->and(User::query()->count())->toBe(0);
+
+    $this->put(route('register.profile.update'), [
+        'country' => 'Tanzania',
+        'region' => 'Arusha',
+        'district' => 'Meru District',
+        'ward' => 'Akheri',
+        'street' => 'Nkoaranga Road',
+    ]);
+
+    $this->post(route('register.subscription.payment'), [
+        'period' => SubscriptionPeriod::Week->value,
+        'method' => PaymentMethod::Mpesa->value,
+        'reference' => 'QK71PHONEAUTH',
+    ])->assertRedirect(route('subscription.index'));
 
     $user = User::query()->where('phone', '+255712345678')->first();
 
@@ -70,6 +92,7 @@ test('registration rejects a phone number with an invalid length', function () {
             'email' => 'amina@example.com',
             'password' => 'Secret@12',
             'password_confirmation' => 'Secret@12',
+            'terms' => '1',
         ])
         ->assertRedirect(route('register'))
         ->assertSessionHasErrors([
@@ -87,6 +110,21 @@ test('a host signs in with the local number and the password used at registratio
         'email' => 'amina@example.com',
         'password' => 'Secret@12',
         'password_confirmation' => 'Secret@12',
+        'terms' => '1',
+    ]);
+
+    $this->put(route('register.profile.update'), [
+        'country' => 'Tanzania',
+        'region' => 'Arusha',
+        'district' => 'Meru District',
+        'ward' => 'Akheri',
+        'street' => 'Nkoaranga Road',
+    ]);
+
+    $this->post(route('register.subscription.payment'), [
+        'period' => SubscriptionPeriod::Week->value,
+        'method' => PaymentMethod::Mpesa->value,
+        'reference' => 'QK71SIGNINREG',
     ]);
 
     $user = User::query()->where('phone', '+255712345678')->firstOrFail();
@@ -96,9 +134,12 @@ test('a host signs in with the local number and the password used at registratio
     $this->post(route('login'), [
         'phone' => '0712345678',
         'password' => 'Secret@12',
-    ])->assertRedirect(route('profile.edit'));
+    ])->assertRedirect(route('dashboard'));
 
     $this->assertAuthenticatedAs($user);
+
+    $this->get(route('dashboard'))
+        ->assertRedirect(route('subscription.index'));
 });
 
 test('sign-in rejects the international number', function () {

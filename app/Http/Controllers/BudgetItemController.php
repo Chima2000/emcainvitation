@@ -16,6 +16,7 @@ class BudgetItemController extends Controller
 
     public function store(StoreBudgetItemRequest $request, Event $event): RedirectResponse
     {
+        $this->requireEventModule($event, 'budget');
         $event->budgetItems()->create($request->validated());
 
         return $this->budgetBack(__('Budget line saved.'));
@@ -23,6 +24,7 @@ class BudgetItemController extends Controller
 
     public function update(UpdateBudgetItemRequest $request, Event $event, BudgetItem $budgetItem): RedirectResponse
     {
+        $this->requireEventModule($event, 'budget');
         $this->ownedChild($event, $budgetItem);
 
         $budgetItem->update($request->validated());

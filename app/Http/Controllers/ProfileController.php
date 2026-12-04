@@ -7,7 +7,8 @@ use App\Http\Controllers\Auth\SessionController;
 use App\Http\Requests\UpdateProfileRequest;
 use App\Models\User;
 use App\Support\ChosenInvitationTemplate;
-use App\Support\TanzaniaLocations;
+use App\Support\ChosenSubscriptionPlan;
+use App\Support\WorldLocations;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,14 +31,18 @@ class ProfileController extends Controller
         ]);
     }
 
-    public function update(UpdateProfileRequest $request, ContinueHostRegistration $continueHostRegistration, ChosenInvitationTemplate $chosenInvitationTemplate): RedirectResponse
-    {
+    public function update(
+        UpdateProfileRequest $request,
+        ContinueHostRegistration $continueHostRegistration,
+        ChosenInvitationTemplate $chosenInvitationTemplate,
+        ChosenSubscriptionPlan $chosenSubscriptionPlan,
+    ): RedirectResponse {
         $user = $request->user();
 
         abort_unless($user instanceof User, 403);
 
         $user->update([
-            ...TanzaniaLocations::normalize($request->validated()),
+            ...WorldLocations::normalize($request->validated()),
             'profile_completed_at' => now(),
         ]);
 
@@ -45,7 +50,8 @@ class ProfileController extends Controller
             return $continueHostRegistration->afterProfile($request);
         }
 
-        $next = $chosenInvitationTemplate->eventUrl($request);
+        $next = $chosenSubscriptionPlan->subscriptionUrl($request)
+            ?? $chosenInvitationTemplate->eventUrl($request);
 
         if ($next === null && $request->session()->pull(SessionController::OpenTemplatesAfterAuth)) {
             $next = route('template-library.index');

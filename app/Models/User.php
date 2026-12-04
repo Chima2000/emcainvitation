@@ -29,7 +29,7 @@ use Illuminate\Notifications\Notifiable;
     'address_line',
     'profile_completed_at',
 ])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'canva_access_token', 'canva_refresh_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -57,7 +57,15 @@ class User extends Authenticatable
             'wallet_balance' => 'integer',
             'phone_verified_at' => 'datetime',
             'subscription_ends_at' => 'datetime',
+            'canva_access_token' => 'encrypted',
+            'canva_refresh_token' => 'encrypted',
+            'canva_token_expires_at' => 'datetime',
         ];
+    }
+
+    public function hasCanvaConnection(): bool
+    {
+        return filled($this->canva_access_token) || filled($this->canva_refresh_token);
     }
 
     /**

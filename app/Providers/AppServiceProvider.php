@@ -2,11 +2,11 @@
 
 namespace App\Providers;
 
-use App\EventStatus;
 use App\Jobs\SendGuestSms;
 use App\Models\DemoRequest;
 use App\Models\EventCategory;
 use App\Models\InvitationTemplate;
+use App\Models\Package;
 use App\Models\TopUpRequest;
 use App\Rules\ContainsUppercaseLetter;
 use App\Support\ChosenInvitationTemplate;
@@ -55,11 +55,22 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for(SendGuestSms::RateLimiter, fn (): Limit => Limit::perMinute(max(1, (int) config('services.sms.per_minute'))));
 
         View::composer('events.partials.create-modal', function ($view): void {
+            $user = request()->user();
+
             $view->with([
-                'templates' => InvitationTemplate::query()->orderedForGallery()->get(),
+                'templates' => InvitationTemplate::query()
+                    ->when(
+                        $user && ! $user->isSuperAdmin(),
+                        fn ($query) => $query->visibleToHost($user),
+                        fn ($query) => $query->catalog(),
+                    )
+                    ->orderedForGallery()
+                    ->get()
+                    ->sortBy(fn (InvitationTemplate $template): int => $template->isHostCard() ? 0 : 1)
+                    ->values(),
                 'types' => EventCategory::options(),
-                'statuses' => EventStatus::cases(),
                 'selectedTemplate' => app(ChosenInvitationTemplate::class)->id(request()),
+                'packages' => Package::query()->active()->orderBy('price')->get(),
             ]);
         });
 

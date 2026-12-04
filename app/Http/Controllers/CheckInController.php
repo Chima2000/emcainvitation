@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\CheckInGuest;
+use App\Http\Controllers\Concerns\ManagesOwnedEvent;
 use App\Http\Requests\StoreCheckInRequest;
 use App\Models\Event;
 use App\Models\Guest;
@@ -12,8 +13,11 @@ use Illuminate\Http\Request;
 
 class CheckInController extends Controller
 {
+    use ManagesOwnedEvent;
+
     public function store(StoreCheckInRequest $request, Event $event, CheckInGuest $checkInGuest): RedirectResponse
     {
+        $this->requireEventModule($event, 'check_in');
         $guest = $event->guestMatchingCode($request->string('code')->toString());
 
         if (! $guest instanceof Guest) {

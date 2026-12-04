@@ -19,8 +19,12 @@ test('an incomplete host sees the profile steps and is kept out of the dashboard
         ->assertSee(__('Region'), false)
         ->assertSee(__('District'), false)
         ->assertSee(__('Ward'), false)
-        ->assertSee('data/tanzania-locations.json', false)
+        ->assertSee('/locations', false)
         ->assertSee(__('Not listed (enter manually)'), false)
+        ->assertSee('data-profile-draft', false)
+        ->assertSee('data-step-jump="1"', false)
+        ->assertSee('data-step-jump="2"', false)
+        ->assertSee(__('You can move between these steps. Your details stay here until you save.'), false)
         ->assertSee('profile-edit-page-content', false)
         ->assertSee('profile-edit-page', false)
         ->assertSee('justify-content-center', false);

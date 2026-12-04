@@ -17,11 +17,13 @@ function hostRegistrationDetails(): array
         'email' => 'amina@example.com',
         'password' => 'Secret@12',
         'password_confirmation' => 'Secret@12',
+        'terms' => '1',
     ];
 }
 
 test('registration sends an SMS code and creates the account only after the code is entered', function () {
     fakeSmsGateway();
+    Setting::store(['subscription.required' => '0']);
     config(['queue.default' => 'database']);
 
     $this->post(route('register'), hostRegistrationDetails())
@@ -51,6 +53,19 @@ test('registration sends an SMS code and creates the account only after the code
     $this->post(route('login'), ['phone' => '0712345678', 'password' => 'Secret@12']);
 
     $this->assertAuthenticatedAs($user);
+});
+
+test('when subscription is required OTP verification does not create the account yet', function () {
+    fakeSmsGateway();
+
+    $this->post(route('register'), hostRegistrationDetails())
+        ->assertRedirect(route('register.verify'));
+
+    $this->post(route('register.verify'), ['code' => lastSentSmsCode()])
+        ->assertRedirect(route('register.profile'));
+
+    expect(User::query()->count())->toBe(0);
+    $this->assertGuest();
 });
 
 test('registration converts a local phone number to the international SMS number', function () {
@@ -122,7 +137,10 @@ test('the admin message template is used for the registration code', function ()
 
 test('registration works straight away when the admin turns phone verification off', function () {
     fakeSmsGateway();
-    Setting::store(['registration.verify_phone' => '0']);
+    Setting::store([
+        'registration.verify_phone' => '0',
+        'subscription.required' => '0',
+    ]);
 
     $this->post(route('register'), hostRegistrationDetails())
         ->assertRedirect(route('profile.edit'));
@@ -169,7 +187,7 @@ test('a new code can be requested once a minute and replaces the old one', funct
         $this->post(route('register.verify'), ['code' => $firstCode])->assertSessionHasErrors('code');
     }
 
-    $this->post(route('register.verify'), ['code' => $secondCode])->assertRedirect(route('profile.edit'));
+    $this->post(route('register.verify'), ['code' => $secondCode])->assertRedirect(route('register.profile'));
 });
 
 test('a failed resend can be retried without waiting for the resend limit', function () {

@@ -53,6 +53,7 @@ class StoreGuestRequest extends FormRequest
             'gender' => ['nullable', Rule::enum(GuestGender::class)],
             'party_size' => ['required', 'integer', 'min:1', 'max:30'],
             'table_name' => ['nullable', 'string', 'max:40'],
+            'is_vip' => ['sometimes', 'boolean'],
             'rsvp_status' => ['nullable', Rule::enum(RsvpStatus::class)],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];

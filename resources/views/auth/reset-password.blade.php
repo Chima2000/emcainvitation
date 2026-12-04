@@ -9,7 +9,7 @@
         @csrf
         <div class="mb-4">
             <label class="form-label" for="code">{{ __('SMS code') }}</label>
-            <input type="text" class="form-control text-center fs-4 fw-semibold @error('code') is-invalid @enderror" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="000000" style="letter-spacing: .5em;" required autofocus>
+            <input type="text" class="form-control text-center fs-4 fw-semibold @error('code') is-invalid @enderror" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="000000" style="letter-spacing: .5em;" required autofocus data-otp-input>
             @error('code')
                 <div class="invalid-feedback d-block">{{ $message }}</div>
             @enderror

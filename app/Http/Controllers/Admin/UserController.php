@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreHostRequest;
 use App\Http\Requests\Admin\UpdateHostRequest;
 use App\Models\User;
-use App\Support\TanzaniaLocations;
+use App\Support\WorldLocations;
 use App\UserRole;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -76,7 +76,7 @@ class UserController extends Controller
             'password',
         ]);
 
-        $location = TanzaniaLocations::normalize($request->validated());
+        $location = WorldLocations::normalize($request->validated());
 
         User::query()->create([
             ...$validated,
@@ -114,7 +114,7 @@ class UserController extends Controller
             'name' => trim($validated['first_name'].' '.$validated['last_name']),
         ];
 
-        $location = TanzaniaLocations::normalize($request->validated());
+        $location = WorldLocations::normalize($request->validated());
 
         if ($location !== []) {
             $attributes = [

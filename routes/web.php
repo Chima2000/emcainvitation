@@ -18,8 +18,11 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\PhoneVerificationController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\SessionController;
+use App\Http\Controllers\Auth\SignupProfileController;
+use App\Http\Controllers\Auth\SignupSubscriptionController;
 use App\Http\Controllers\BecomeHostController;
 use App\Http\Controllers\BudgetItemController;
+use App\Http\Controllers\CanvaController;
 use App\Http\Controllers\CheckInController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
@@ -29,15 +32,20 @@ use App\Http\Controllers\EventCommitteeController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventDesignController;
 use App\Http\Controllers\EventPackageController;
+use App\Http\Controllers\EventRegistrationController;
+use App\Http\Controllers\EventSettingsController;
 use App\Http\Controllers\EventTaskController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\GuestGroupController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\LocationLookupController;
+use App\Http\Controllers\MessageReportController;
 use App\Http\Controllers\OutboundMessageController;
 use App\Http\Controllers\PackageController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\PaymentIntentController;
 use App\Http\Controllers\PledgeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SubscriptionController;
@@ -60,12 +68,23 @@ Route::get('/templates', [TemplateController::class, 'index'])->name('templates.
 Route::get('/upcoming', [EventController::class, 'upcoming'])->name('events.upcoming');
 Route::post('/demos', [DemoRequestController::class, 'store'])->middleware('throttle:6,1')->name('demos.store');
 
+Route::prefix('locations')->name('locations.')->group(function (): void {
+    Route::get('countries', [LocationLookupController::class, 'countries'])->name('countries');
+    Route::get('regions', [LocationLookupController::class, 'regions'])->name('regions');
+    Route::get('districts', [LocationLookupController::class, 'districts'])->name('districts');
+    Route::get('wards', [LocationLookupController::class, 'wards'])->name('wards');
+});
+
 Route::middleware('guest')->group(function (): void {
     Route::get('/register', [RegisteredUserController::class, 'create'])->name('register');
     Route::post('/register', [RegisteredUserController::class, 'store'])->middleware('throttle:6,1');
     Route::get('/register/verify', [PhoneVerificationController::class, 'show'])->name('register.verify');
     Route::post('/register/verify', [PhoneVerificationController::class, 'store'])->middleware('throttle:10,1');
     Route::post('/register/verify/resend', [PhoneVerificationController::class, 'resend'])->middleware('throttle:6,1')->name('register.verify.resend');
+    Route::get('/register/profile', [SignupProfileController::class, 'edit'])->name('register.profile');
+    Route::put('/register/profile', [SignupProfileController::class, 'update'])->name('register.profile.update');
+    Route::get('/register/subscription', [SignupSubscriptionController::class, 'show'])->name('register.subscription');
+    Route::post('/register/subscription/payment', [SignupSubscriptionController::class, 'payment'])->middleware('throttle:10,1')->name('register.subscription.payment');
     Route::get('/login', [SessionController::class, 'create'])->name('login');
     Route::post('/login', [SessionController::class, 'store']);
     Route::post('/forgot-password', [PasswordResetController::class, 'store'])->middleware('throttle:6,1')->name('password.sms');
@@ -95,8 +114,15 @@ Route::get('/i/{token}', [InvitationController::class, 'show'])->name('invitatio
 Route::get('/door/{token}', [DoorController::class, 'show'])->name('doors.show');
 Route::post('/door/{token}', [DoorController::class, 'store'])->middleware('throttle:30,1')->name('doors.store');
 Route::post('/i/{token}', [InvitationController::class, 'rsvp'])->name('invitations.rsvp');
+Route::post('/payments/webhook', [PaymentIntentController::class, 'webhook'])->middleware('throttle:60,1')->name('payments.webhook');
+Route::get('/join/{token}', [EventRegistrationController::class, 'show'])->name('events.register.show');
+Route::post('/join/{token}', [EventRegistrationController::class, 'store'])->middleware('throttle:20,1')->name('events.register.store');
+
+Route::get('/auth/canva/callback', [CanvaController::class, 'callback'])->name('canva.callback');
 
 Route::middleware('auth')->group(function (): void {
+    Route::get('/canva/connect', [CanvaController::class, 'connect'])->name('canva.connect');
+
     Route::middleware('super-admin')->prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
         Route::get('search', AdminSearchController::class)->name('search');
@@ -108,6 +134,8 @@ Route::middleware('auth')->group(function (): void {
 
         Route::get('events', [AdminEventController::class, 'index'])->name('events.index');
         Route::get('events/{event}', [AdminEventController::class, 'show'])->name('events.show');
+        Route::post('events/{event}/verify', [AdminEventController::class, 'verify'])->name('events.verify');
+        Route::post('events/{event}/reject', [AdminEventController::class, 'reject'])->name('events.reject');
         Route::get('messages', [AdminMessageController::class, 'index'])->name('messages.index');
 
         Route::get('top-ups', [AdminTopUpController::class, 'index'])->name('top-ups.index');
@@ -119,6 +147,10 @@ Route::middleware('auth')->group(function (): void {
         Route::get('pricing', [AdminPricingController::class, 'edit'])->name('pricing.edit');
         Route::put('pricing', [AdminPricingController::class, 'update'])->name('pricing.update');
         Route::resource('templates', AdminTemplateController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::get('templates/canva/save', [AdminTemplateController::class, 'createFromCanva'])->name('templates.canva.create');
+        Route::post('templates/canva/save', [AdminTemplateController::class, 'storeFromCanva'])->name('templates.canva.store');
+        Route::get('canva', [CanvaController::class, 'admin'])->name('canva');
+        Route::post('canva/import', [CanvaController::class, 'importAdmin'])->name('canva.import');
         Route::resource('event-categories', AdminEventCategoryController::class)->only(['index', 'store', 'update', 'destroy']);
 
         Route::get('subscriptions', [AdminSubscriptionController::class, 'index'])->name('subscriptions.index');
@@ -155,15 +187,32 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware(['host', 'profile-complete', 'subscribed'])->group(function (): void {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
         Route::get('/dashboard/templates', [TemplateLibraryController::class, 'index'])->name('template-library.index');
+        Route::get('/dashboard/templates/canva', [CanvaController::class, 'library'])->name('canva.library');
+        Route::post('/dashboard/templates/canva/import', [CanvaController::class, 'importLibrary'])->name('canva.library.import');
+        Route::get('/dashboard/templates/canva/save', [TemplateLibraryController::class, 'createCanvaCard'])->name('template-library.canva.create');
+        Route::post('/dashboard/templates/canva/save', [TemplateLibraryController::class, 'storeCanvaCard'])->name('template-library.canva.store');
+        Route::delete('/dashboard/templates/canva/save', [TemplateLibraryController::class, 'discardCanvaCard'])->name('template-library.canva.discard');
+        Route::get('/dashboard/templates/cards/{template}/edit', [TemplateLibraryController::class, 'editCard'])->name('template-library.cards.edit');
+        Route::put('/dashboard/templates/cards/{template}', [TemplateLibraryController::class, 'updateCard'])->name('template-library.cards.update');
+        Route::delete('/dashboard/templates/cards/{template}', [TemplateLibraryController::class, 'destroyCard'])->name('template-library.cards.destroy');
         Route::resource('events', EventController::class);
         Route::get('events/{event}/design', [EventDesignController::class, 'edit'])->name('events.design.edit');
         Route::put('events/{event}/design', [EventDesignController::class, 'update'])->name('events.design.update');
+        Route::post('events/{event}/design/use-template', [EventDesignController::class, 'useTemplate'])->name('events.design.use-template');
+        Route::post('events/{event}/design/canva-background', [EventDesignController::class, 'applyCanvaBackground'])->name('events.design.canva-background');
+        Route::get('events/{event}/canva', [CanvaController::class, 'event'])->middleware('full-host')->name('canva.event');
+        Route::post('events/{event}/canva/import', [CanvaController::class, 'importEvent'])->middleware('full-host')->name('canva.event.import');
 
         Route::post('events/{event}/guests/import', [GuestController::class, 'import'])->name('events.guests.import');
         Route::get('events/{event}/guests/import-template', [GuestController::class, 'template'])->name('events.guests.template');
         Route::get('events/{event}/guests/{guest}/edit', [GuestController::class, 'edit'])->name('events.guests.edit');
+        Route::post('events/{event}/registration/rotate', [EventController::class, 'rotateRegistration'])->name('events.registration.rotate');
+        Route::get('events/{event}/rsvp/export', [EventController::class, 'exportRsvp'])->name('events.rsvp.export');
+        Route::post('events/{event}/status', [EventSettingsController::class, 'updateStatus'])->name('events.status.update');
         Route::get('contacts', [ContactController::class, 'index'])->name('contacts.index');
         Route::post('contacts', [ContactController::class, 'store'])->name('contacts.store');
+        Route::post('contacts/import', [ContactController::class, 'import'])->name('contacts.import');
+        Route::get('contacts/import-template', [ContactController::class, 'template'])->name('contacts.template');
         Route::delete('contacts/{contact}', [ContactController::class, 'destroy'])->name('contacts.destroy');
 
         Route::post('events/{event}/groups', [GuestGroupController::class, 'store'])->name('events.groups.store');
@@ -199,7 +248,9 @@ Route::middleware('auth')->group(function (): void {
 
             Route::get('/wallet', [WalletController::class, 'index'])->name('wallet.index');
             Route::post('/wallet/top-ups', [WalletController::class, 'store'])->name('wallet.top-ups.store');
+            Route::get('/payments/intents/{reference}/simulate', [PaymentIntentController::class, 'simulate'])->name('payments.intents.simulate');
             Route::get('/packages', [PackageController::class, 'index'])->name('packages.index');
+            Route::get('/messages', [MessageReportController::class, 'index'])->name('messages.index');
 
             Route::post('events/{event}/package', [EventPackageController::class, 'store'])->name('events.package.store');
             Route::get('events/{event}/messages/preview', [OutboundMessageController::class, 'preview'])->name('events.messages.preview');

@@ -1,4 +1,14 @@
 import jsQR from 'jsqr';
+import Swal from 'sweetalert2';
+import { bindCardSlotInteractions } from './card-slots';
+
+window.emcaSwal = Swal;
+window.emcaAlert = (options) => Swal.fire({
+    confirmButtonText: 'OK',
+    ...options,
+});
+
+window.emcaBindCardSlotInteractions = bindCardSlotInteractions;
 
 const setupEventCreationForms = () => {
     document.querySelectorAll('form[data-event-form]').forEach((form) => {
@@ -20,6 +30,14 @@ const setupEventCreationForms = () => {
         const templateMenu = form.querySelector('[data-template-results]');
         const templateToggle = form.querySelector('[data-template-menu-toggle]');
         const templateEmpty = form.querySelector('[data-template-select-empty]');
+        const slotsInput = form.querySelector('[data-create-slots]');
+        const slotKey = form.querySelector('[data-create-slot-key]');
+        const slotTop = form.querySelector('[data-create-slot-top]');
+        const slotLeft = form.querySelector('[data-create-slot-left]');
+        const slotWidth = form.querySelector('[data-create-slot-width]');
+        const slotHeight = form.querySelector('[data-create-slot-height]');
+        const slotAlign = form.querySelector('[data-create-slot-align]');
+        const canPlace = Boolean(slotsInput && previewCard);
         let templateMenuOpen = false;
         let templateQuery = '';
         const selectedTemplateId = () => form.querySelector('[name="invitation_template_id"]:checked')?.value
@@ -27,9 +45,86 @@ const setupEventCreationForms = () => {
             || '';
         const previewTemplates = form.dataset.previewTemplates ? JSON.parse(form.dataset.previewTemplates) : {};
         const previewDefault = form.dataset.previewDefault ? JSON.parse(form.dataset.previewDefault) : {};
+        const slotDefaults = form.dataset.previewSlotDefaults ? JSON.parse(form.dataset.previewSlotDefaults) : {};
         let nextColorIndex = colorList?.querySelectorAll('[data-dress-code-color-row]').length || 0;
+        let slots = (() => {
+            if (!slotsInput) {
+                return { ...slotDefaults };
+            }
+
+            try {
+                return { ...slotDefaults, ...JSON.parse(slotsInput.value || '{}') };
+            } catch (error) {
+                return { ...slotDefaults };
+            }
+        })();
+        let activeSlotKey = slotKey?.value || 'headline';
+        let lastTemplateId = selectedTemplateId();
+        let slotBindings = null;
+        const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+        const round = (value) => Math.round(value * 2) / 2;
 
         const readValue = (name) => form.querySelector(`[name="${name}"]`)?.value.trim() || '';
+        const categoryWording = form.dataset.categoryWording ? JSON.parse(form.dataset.categoryWording) : {};
+        const placeholderCopy = {
+            title: form.dataset.previewPlaceholderTitle || 'Event title',
+            when: form.dataset.previewPlaceholderWhen || 'Your date and time',
+            venue: form.dataset.previewPlaceholderVenue || 'Your venue',
+            message: form.dataset.previewPlaceholderMessage || 'Message on the card',
+            guest: form.dataset.previewPlaceholderGuest || "A guest's name",
+            hosts: form.dataset.previewPlaceholderHosts || 'Your names here',
+            invite_line: form.dataset.previewPlaceholderInvite || 'Familia ya … wanayofuraha kukualika',
+            guest_title_line: form.dataset.previewPlaceholderGuestTitles || 'NDG / BW&BI / MWL / DR / MCH',
+            closing_line: form.dataset.previewPlaceholderClosing || 'Kufika kwako ndio mafanikio ya sherehe hii.',
+            contact_line: form.dataset.previewPlaceholderContact || 'Mawasiliano: 07XX XXX XXX',
+            kicker: form.dataset.previewPlaceholderKicker || '',
+            headline: form.dataset.previewPlaceholderHeadline || '',
+            dress_code: form.dataset.previewPlaceholderDress || '',
+        };
+        const wordingInputMap = {
+            title: 'title',
+            kicker: 'kicker',
+            headline: 'headline',
+            invite_line: 'invite_line',
+            guest_title_line: 'guest_title_line',
+            message: 'message',
+            closing_line: 'closing_line',
+            contact_line: 'contact_line',
+            venue: 'venue',
+            dress_code: 'dress_code',
+        };
+        const applyCategoryWording = () => {
+            const slug = form.querySelector('[name="type"]')?.value;
+            const wording = slug ? categoryWording[slug] : null;
+
+            if (!wording) {
+                return;
+            }
+
+            Object.entries(wordingInputMap).forEach(([inputName, key]) => {
+                const input = form.querySelector(`[name="${inputName}"]`);
+
+                if (input && wording[key]) {
+                    input.placeholder = wording[key];
+                }
+            });
+
+            placeholderCopy.title = wording.title || placeholderCopy.title;
+            placeholderCopy.venue = wording.venue || placeholderCopy.venue;
+            placeholderCopy.message = wording.message || placeholderCopy.message;
+            placeholderCopy.invite_line = wording.invite_line || placeholderCopy.invite_line;
+            placeholderCopy.guest_title_line = wording.guest_title_line || placeholderCopy.guest_title_line;
+            placeholderCopy.closing_line = wording.closing_line || placeholderCopy.closing_line;
+            placeholderCopy.contact_line = wording.contact_line || placeholderCopy.contact_line;
+            placeholderCopy.kicker = wording.kicker || placeholderCopy.kicker;
+            placeholderCopy.headline = wording.headline || placeholderCopy.headline;
+            placeholderCopy.dress_code = wording.dress_code || placeholderCopy.dress_code;
+
+            if (wording.headline) {
+                form.dataset.previewInviteHeadline = wording.headline;
+            }
+        };
+        const usesPlaceholders = previewCard?.dataset.previewPlaceholders === '1';
         const setCardText = (name, value, hideWhenEmpty = false) => {
             const field = previewCard?.querySelector(`[data-card-field="${name}"]`);
 
@@ -37,11 +132,134 @@ const setupEventCreationForms = () => {
                 return;
             }
 
+            const empty = value === '';
+
+            if (usesPlaceholders && empty && placeholderCopy[name]) {
+                field.textContent = placeholderCopy[name];
+                field.classList.add('jp-card__is-placeholder');
+                field.hidden = false;
+
+                return;
+            }
+
+            field.classList.remove('jp-card__is-placeholder');
             field.textContent = value;
 
             if (hideWhenEmpty) {
-                field.hidden = value === '';
+                field.hidden = empty;
             }
+        };
+        const writeSlots = () => {
+            if (slotsInput) {
+                slotsInput.value = JSON.stringify(slots);
+            }
+        };
+        const applySlotStyles = () => {
+            if (!previewCard) {
+                return;
+            }
+
+            const placedSlots = canPlace
+                ? slots
+                : (previewTemplates[selectedTemplateId()]?.textSlots || null);
+            const placed = Boolean(placedSlots && Object.keys(placedSlots).length);
+
+            previewCard.classList.toggle('jp-card--placed', placed);
+            previewCard.classList.toggle('is-editing', canPlace && placed);
+
+            if (!placed) {
+                return;
+            }
+
+            previewCard.querySelectorAll('[data-card-slot]').forEach((node) => {
+                const key = node.dataset.cardSlot;
+                const slot = placedSlots[key];
+
+                node.classList.toggle('is-active', canPlace && key === activeSlotKey);
+
+                if (!slot) {
+                    return;
+                }
+
+                node.style.top = `${slot.top}%`;
+                node.style.left = `${slot.left}%`;
+                node.style.width = `${slot.width}%`;
+                node.style.textAlign = slot.align;
+
+                if (typeof slot.height === 'number') {
+                    node.style.height = `${slot.height}%`;
+                } else {
+                    node.style.removeProperty('height');
+                }
+            });
+
+            if (canPlace) {
+                slotBindings?.paintHandles();
+            }
+        };
+        const syncSlotTools = () => {
+            const slot = slots[activeSlotKey] || slotDefaults[activeSlotKey];
+
+            if (!slot) {
+                return;
+            }
+
+            if (slotKey) {
+                slotKey.value = activeSlotKey;
+            }
+
+            if (slotTop) {
+                slotTop.value = slot.top;
+            }
+
+            if (slotLeft) {
+                slotLeft.value = slot.left;
+            }
+
+            if (slotWidth) {
+                slotWidth.value = slot.width;
+            }
+
+            if (slotHeight) {
+                slotHeight.value = typeof slot.height === 'number' ? slot.height : '';
+            }
+
+            if (slotAlign) {
+                slotAlign.value = slot.align;
+            }
+        };
+        const selectSlot = (key) => {
+            if (!slots[key]) {
+                return;
+            }
+
+            activeSlotKey = key;
+            syncSlotTools();
+            applySlotStyles();
+        };
+        const updateActiveSlot = (patch) => {
+            const next = {
+                ...slots[activeSlotKey],
+                ...patch,
+            };
+
+            if (Object.prototype.hasOwnProperty.call(patch, 'height') && (patch.height === null || patch.height === '')) {
+                delete next.height;
+            }
+
+            slots[activeSlotKey] = next;
+            writeSlots();
+            syncSlotTools();
+            applySlotStyles();
+        };
+        const loadSlotsForTemplate = (templateId) => {
+            if (!canPlace) {
+                return;
+            }
+
+            slots = { ...slotDefaults, ...(previewTemplates[templateId]?.textSlots || {}) };
+            writeSlots();
+            syncSlotTools();
         };
         const updatePreview = () => {
             if (!previewCard) {
@@ -51,6 +269,12 @@ const setupEventCreationForms = () => {
             const selectedType = form.querySelector('[name="type"]');
             const selectedTypeLabel = selectedType?.selectedOptions[0]?.textContent.trim() || '';
             const templateId = selectedTemplateId();
+
+            if (canPlace && templateId !== lastTemplateId) {
+                lastTemplateId = templateId;
+                loadSlotsForTemplate(templateId);
+            }
+
             const design = templateId
                 ? previewTemplates[templateId]
                 : { ...previewDefault, kicker: selectedTypeLabel, headline: null, message: null };
@@ -72,7 +296,9 @@ const setupEventCreationForms = () => {
                 previewCard.classList.toggle('jp-card--has-photo', showPhoto);
                 [...previewCard.classList].filter((name) => name === 'jp-card--scene' || name.startsWith('jp-card--scene-')).forEach((name) => previewCard.classList.remove(name));
 
-                if (design.scene) {
+                const placing = canPlace || Boolean(design.textSlots && Object.keys(design.textSlots).length);
+
+                if (design.scene && !placing) {
                     previewCard.classList.add('jp-card--scene', `jp-card--scene-${design.scene}`);
                 }
 
@@ -102,6 +328,8 @@ const setupEventCreationForms = () => {
                 }
             }
 
+            applySlotStyles();
+
             const usesOrganizationName = Boolean(organizationToggle?.checked);
             const host = usesOrganizationName ? readValue('organization_name') : readValue('host_name');
             const partner = readValue('partner_name');
@@ -117,7 +345,7 @@ const setupEventCreationForms = () => {
                     minute: '2-digit',
                 }).format(eventDate)
                 : '';
-            const headline = readValue('headline') || design?.headline || form.dataset.previewInviteHeadline;
+            const headline = readValue('headline') || design?.headline || form.dataset.previewInviteHeadline || placeholderCopy.headline;
             const message = readValue('message') || design?.message || '';
             const dressCode = readValue('dress_code');
             const weddingLine = (name, pattern) => {
@@ -126,12 +354,17 @@ const setupEventCreationForms = () => {
                 return value && pattern ? pattern.replace('__VALUE__', value) : '';
             };
 
-            setCardText('kicker', design?.kicker || selectedTypeLabel);
+            setCardText('kicker', readValue('kicker') || design?.kicker || selectedTypeLabel || placeholderCopy.kicker);
             setCardText('title', readValue('title'), true);
-            setCardText('hosts', `${host}${partner ? ` & ${partner}` : ''}`);
+            setCardText('hosts', `${host}${partner ? ` & ${partner}` : ''}`, true);
+            setCardText('invite_line', readValue('invite_line'), true);
+            setCardText('guest_title_line', readValue('guest_title_line'), true);
             setCardText('headline', headline);
             setCardText('when', formattedDate, true);
             setCardText('venue', readValue('venue'), true);
+            setCardText('message', message, true);
+            setCardText('closing_line', readValue('closing_line'), true);
+            setCardText('contact_line', readValue('contact_line'), true);
 
             const linesHost = previewCard.querySelector('[data-card-lines]');
 
@@ -150,8 +383,6 @@ const setupEventCreationForms = () => {
                         weddingLine('bride_family', form.dataset.previewBrideFamily),
                         weddingLine('groom_family', form.dataset.previewGroomFamily),
                         weddingLine('ceremony_place', form.dataset.previewVows),
-                        weddingLine('reception_venue', form.dataset.previewReception),
-                        weddingLine('reception_time', form.dataset.previewReceptionTime),
                         weddingLine('arrive_by', form.dataset.previewArrive),
                     ].filter(Boolean).forEach((line) => lines.push(line));
                 }
@@ -162,12 +393,6 @@ const setupEventCreationForms = () => {
 
                     return line;
                 }));
-            }
-
-            const messageField = previewCard.querySelector('[data-card-field="message"]');
-            if (messageField) {
-                messageField.textContent = message;
-                messageField.hidden = !message;
             }
 
             const dressCodeField = previewCard.querySelector('[data-card-field="dress_code"]');
@@ -333,8 +558,55 @@ const setupEventCreationForms = () => {
 
             closeTemplateMenu();
         });
+
+        if (canPlace) {
+            slotBindings = bindCardSlotInteractions({
+                preview: previewCard,
+                getSlots: () => slots,
+                setSlots: (next) => {
+                    slots = next;
+                },
+                selectSlot,
+                onChange: () => {
+                    writeSlots();
+                    syncSlotTools();
+                    applySlotStyles();
+                },
+            });
+
+            slotKey?.addEventListener('change', () => selectSlot(slotKey.value));
+            slotTop?.addEventListener('input', () => updateActiveSlot({ top: round(clamp(Number(slotTop.value) || 0, 0, 100)) }));
+            slotLeft?.addEventListener('input', () => updateActiveSlot({ left: round(clamp(Number(slotLeft.value) || 0, 0, 100)) }));
+            slotWidth?.addEventListener('input', () => updateActiveSlot({ width: round(clamp(Number(slotWidth.value) || 10, 10, 100)) }));
+            slotHeight?.addEventListener('input', () => {
+                if (slotHeight.value === '') {
+                    updateActiveSlot({ height: null });
+
+                    return;
+                }
+
+                updateActiveSlot({ height: round(clamp(Number(slotHeight.value) || 4, 4, 100)) });
+            });
+            slotAlign?.addEventListener('change', () => updateActiveSlot({ align: slotAlign.value }));
+            form.querySelector('[data-create-reset-slots]')?.addEventListener('click', () => {
+                loadSlotsForTemplate(selectedTemplateId());
+                selectSlot(activeSlotKey);
+                updatePreview();
+            });
+            writeSlots();
+            syncSlotTools();
+            applySlotStyles();
+        }
+
         form.addEventListener('input', updatePreview);
-        form.addEventListener('change', updatePreview);
+        form.addEventListener('change', (event) => {
+            if (event.target?.matches?.('[name="type"]') || event.target?.closest?.('[data-preview-input="type"]')) {
+                applyCategoryWording();
+            }
+
+            updatePreview();
+        });
+        applyCategoryWording();
         syncOrganizationName();
         closeTemplateMenu();
     });
@@ -536,11 +808,284 @@ const setupGuestRows = () => {
     });
 };
 
+const setupSubscriptionForms = () => {
+    document.querySelectorAll('[data-subscription-form]').forEach((form) => {
+        if (form.dataset.subscriptionFormReady === '1') {
+            return;
+        }
+
+        form.dataset.subscriptionFormReady = '1';
+
+        const balance = Number(form.querySelector('[data-wallet-balance]')?.dataset.walletBalance ?? 0);
+        const walletButton = form.querySelector('[data-wallet-pay]');
+        const shortNote = form.querySelector('[data-wallet-short]');
+        const paymentMethods = form.querySelector('[data-payment-methods]');
+        let lastPeriod = form.querySelector('[name="period"]:checked')?.value || '';
+
+        const syncPrices = () => {
+            const selected = form.querySelector('[name="period"]:checked');
+            const price = Number(selected?.dataset.price ?? 0);
+
+            form.querySelectorAll('[data-selected-price]').forEach((node) => {
+                node.textContent = price.toLocaleString('en-US');
+            });
+
+            if (walletButton) {
+                const canAfford = selected !== null && balance >= price;
+                walletButton.disabled = ! canAfford;
+
+                if (shortNote) {
+                    shortNote.hidden = canAfford || selected === null;
+                }
+            }
+        };
+
+        const scrollToPaymentMethods = () => {
+            if (! paymentMethods) {
+                return;
+            }
+
+            paymentMethods.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+
+        form.addEventListener('change', (event) => {
+            const target = event.target;
+
+            if (! (target instanceof HTMLInputElement)) {
+                syncPrices();
+
+                return;
+            }
+
+            if (target.name === 'period') {
+                const nextPeriod = target.value;
+
+                if (nextPeriod !== lastPeriod) {
+                    lastPeriod = nextPeriod;
+                    scrollToPaymentMethods();
+                }
+            }
+
+            syncPrices();
+        });
+
+        form.querySelectorAll('[name="period"]').forEach((input) => {
+            input.addEventListener('click', () => {
+                if (input instanceof HTMLInputElement && input.checked && input.value === lastPeriod) {
+                    scrollToPaymentMethods();
+                }
+            });
+        });
+
+        syncPrices();
+    });
+};
+
+const setupOtpFields = () => {
+    document.querySelectorAll('[data-otp-input]').forEach((input) => {
+        if (!(input instanceof HTMLInputElement) || input.dataset.otpReady === '1') {
+            return;
+        }
+
+        input.dataset.otpReady = '1';
+
+        const form = input.closest('form');
+        const autoSubmit = Boolean(form?.hasAttribute('data-otp-auto-submit'));
+        let submitting = false;
+
+        const digits = () => input.value.replace(/\D/g, '').slice(0, 6);
+
+        const syncValue = () => {
+            const value = digits();
+            input.value = value;
+
+            return value;
+        };
+
+        input.addEventListener('input', () => {
+            const value = syncValue();
+
+            if (! autoSubmit || ! form || submitting || value.length < 6) {
+                return;
+            }
+
+            if (typeof form.requestSubmit === 'function') {
+                submitting = true;
+                form.querySelectorAll('[type="submit"]').forEach((button) => {
+                    button.disabled = true;
+                });
+                form.requestSubmit();
+
+                return;
+            }
+
+            submitting = true;
+            form.submit();
+        });
+
+        input.addEventListener('blur', () => {
+            syncValue();
+        });
+    });
+};
+
+const setupEmcaSwal = () => {
+    document.querySelectorAll('[data-emca-swal]').forEach((node) => {
+        if (node.dataset.emcaSwalFired === '1') {
+            return;
+        }
+
+        node.dataset.emcaSwalFired = '1';
+
+        const text = node.textContent.trim();
+
+        node.hidden = true;
+
+        window.emcaAlert({
+            icon: node.dataset.emcaSwalIcon || 'info',
+            title: node.dataset.emcaSwalTitle || undefined,
+            text: text === '' ? undefined : text,
+        });
+    });
+};
+
+const setupRegistrationCopy = () => {
+    document.querySelectorAll('[data-copy-registration-url]').forEach((button) => {
+        if (button.dataset.copyReady === '1') {
+            return;
+        }
+
+        button.dataset.copyReady = '1';
+        button.addEventListener('click', async () => {
+            const url = button.closest('.card-body')?.querySelector('[data-registration-url]')?.textContent?.trim();
+
+            if (! url || ! navigator.clipboard?.writeText) {
+                return;
+            }
+
+            try {
+                await navigator.clipboard.writeText(url);
+                window.emcaAlert?.({
+                    icon: 'success',
+                    title: button.dataset.copied || 'Link copied',
+                    timer: 1600,
+                    showConfirmButton: false,
+                });
+            } catch (error) {
+                // Clipboard can fail without a secure context; leave the URL visible.
+            }
+        });
+    });
+};
+
+const setupTemplateHoverPreview = () => {
+    if (document.body.dataset.templateHoverReady === '1') {
+        return;
+    }
+
+    document.body.dataset.templateHoverReady = '1';
+
+    const findPreview = (choice) => choice?.closest('[data-template-picker]')?.querySelector('[data-template-hover-preview]');
+
+    const hidePreview = (preview) => {
+        if (!preview) {
+            return;
+        }
+
+        preview.hidden = true;
+        preview.setAttribute('aria-hidden', 'true');
+    };
+
+    const showPreview = (choice, event) => {
+        const preview = findPreview(choice);
+
+        if (!preview || !choice.dataset.templatePreview) {
+            return;
+        }
+
+        let design = null;
+
+        try {
+            design = JSON.parse(choice.dataset.templatePreview);
+        } catch (error) {
+            hidePreview(preview);
+
+            return;
+        }
+
+        const card = preview.querySelector('[data-template-hover-card]');
+        const name = preview.querySelector('[data-template-hover-name]');
+        const label = choice.querySelector('span')?.childNodes[0]?.textContent?.trim()
+            || choice.querySelector('span')?.textContent?.trim()
+            || '';
+
+        if (card) {
+            card.style.background = design.paper || '#fff8f4';
+            card.style.color = design.ink || '#1c1c1c';
+            card.style.borderColor = design.accent || 'rgba(15, 23, 42, 0.12)';
+            card.textContent = label;
+        }
+
+        if (name) {
+            name.textContent = label;
+        }
+
+        const offset = 18;
+        preview.style.left = `${event.clientX + offset}px`;
+        preview.style.top = `${event.clientY + offset}px`;
+        preview.hidden = false;
+        preview.removeAttribute('aria-hidden');
+    };
+
+    document.addEventListener('mouseover', (event) => {
+        const choice = event.target.closest('[data-template-choice]');
+
+        if (!choice || choice.hidden || !choice.dataset.templatePreview) {
+            return;
+        }
+
+        showPreview(choice, event);
+    });
+
+    document.addEventListener('mousemove', (event) => {
+        const choice = event.target.closest('[data-template-choice]');
+
+        if (!choice || choice.hidden || !choice.dataset.templatePreview) {
+            return;
+        }
+
+        const preview = findPreview(choice);
+
+        if (!preview || preview.hidden) {
+            return;
+        }
+
+        const offset = 18;
+        preview.style.left = `${event.clientX + offset}px`;
+        preview.style.top = `${event.clientY + offset}px`;
+    });
+
+    document.addEventListener('mouseout', (event) => {
+        const choice = event.target.closest('[data-template-choice]');
+
+        if (!choice || choice.contains(event.relatedTarget)) {
+            return;
+        }
+
+        hidePreview(findPreview(choice));
+    });
+};
+
 const initPage = () => {
     settleDoorResult();
     setupDoorArrivals();
     setupGuestRows();
     setupEventCreationForms();
+    setupOtpFields();
+    setupSubscriptionForms();
+    setupEmcaSwal();
+    setupTemplateHoverPreview();
+    setupRegistrationCopy();
 
     document.querySelectorAll('[data-qr]').forEach((node) => {
         if (!window.QRCode || !node.dataset.qr || node.dataset.qrReady === '1') {
@@ -560,26 +1105,152 @@ const initPage = () => {
     });
 
     {
-        const manualValue = '__manual__';
-        const locationForms = [...document.querySelectorAll('[data-location-form]')];
-        let locationsPromise;
-
-        const loadLocations = (url) => {
-            locationsPromise ??= fetch(url, { headers: { Accept: 'application/json' } }).then((response) => {
-                if (!response.ok) {
-                    throw new Error(`Tanzania location data request failed with status ${response.status}.`);
+        const setupFormDrafts = () => {
+            document.querySelectorAll('form[data-profile-draft], form[data-event-draft]').forEach((form) => {
+                if (form.dataset.formDraftReady === '1') {
+                    return;
                 }
 
-                return response.json();
+                form.dataset.formDraftReady = '1';
+
+                const storageKey = form.dataset.profileDraftKey || form.dataset.eventDraftKey;
+
+                if (! storageKey) {
+                    return;
+                }
+
+                const draftFields = () => [...form.querySelectorAll('[data-draft-field][name]')];
+
+                const readDraft = () => {
+                    try {
+                        return JSON.parse(window.sessionStorage.getItem(storageKey) || 'null');
+                    } catch (error) {
+                        return null;
+                    }
+                };
+
+                const readFieldValue = (field) => {
+                    if (field instanceof HTMLInputElement && (field.type === 'checkbox' || field.type === 'radio')) {
+                        return field.checked;
+                    }
+
+                    return field.value;
+                };
+
+                const applyFieldValue = (field, value) => {
+                    if (field instanceof HTMLInputElement && field.type === 'checkbox') {
+                        field.checked = Boolean(value);
+
+                        return;
+                    }
+
+                    if (field instanceof HTMLInputElement && field.type === 'radio') {
+                        field.checked = field.value === String(value);
+
+                        return;
+                    }
+
+                    if (typeof value !== 'string') {
+                        return;
+                    }
+
+                    field.value = value;
+
+                    if (field.dataset.locationCountry !== undefined
+                        || field.dataset.locationRegion !== undefined
+                        || field.dataset.locationDistrict !== undefined
+                        || field.dataset.locationWard !== undefined) {
+                        field.dataset.current = value === '__manual__'
+                            ? (readDraft()?.[`${field.name}_manual`] || value)
+                            : value;
+                    }
+                };
+
+                const writeDraft = () => {
+                    const values = {};
+
+                    draftFields().forEach((field) => {
+                        if (field instanceof HTMLInputElement && field.type === 'radio') {
+                            if (field.checked) {
+                                values[field.name] = field.value;
+                            }
+
+                            return;
+                        }
+
+                        values[field.name] = readFieldValue(field);
+                    });
+
+                    values.__step = form.dataset.currentStep || form.dataset.startStep || '1';
+
+                    window.sessionStorage.setItem(storageKey, JSON.stringify(values));
+                };
+
+                const applyDraft = () => {
+                    const draft = readDraft();
+
+                    if (! draft || typeof draft !== 'object') {
+                        return;
+                    }
+
+                    draftFields().forEach((field) => {
+                        if (! Object.prototype.hasOwnProperty.call(draft, field.name)) {
+                            return;
+                        }
+
+                        applyFieldValue(field, draft[field.name]);
+                    });
+
+                    if (draft.__step) {
+                        form.dataset.startStep = String(draft.__step);
+                    }
+                };
+
+                applyDraft();
+                form.dispatchEvent(new Event('input', { bubbles: true }));
+                form.dispatchEvent(new Event('change', { bubbles: true }));
+
+                form.addEventListener('input', writeDraft);
+                form.addEventListener('change', writeDraft);
+                form.addEventListener('submit', () => {
+                    window.sessionStorage.removeItem(storageKey);
+                });
+            });
+        };
+
+        setupFormDrafts();
+
+        const manualValue = '__manual__';
+        const locationForms = [...document.querySelectorAll('[data-location-form]')];
+        const itemCache = new Map();
+
+        const fetchItems = async (url) => {
+            if (itemCache.has(url)) {
+                return itemCache.get(url);
+            }
+
+            const promise = fetch(url, { headers: { Accept: 'application/json' } }).then(async (response) => {
+                if (! response.ok) {
+                    throw new Error(`Location lookup failed with status ${response.status}.`);
+                }
+
+                const payload = await response.json();
+
+                return Array.isArray(payload.items)
+                    ? payload.items.map((item) => (typeof item === 'string' ? item : item.name)).filter(Boolean)
+                    : [];
             });
 
-            return locationsPromise;
+            itemCache.set(url, promise);
+
+            return promise;
         };
 
         const setupLocationFields = async (form) => {
             const fields = form.querySelector('[data-location-fields]');
+            const base = (form.dataset.locationsBase || '').replace(/\/$/, '');
 
-            if (!fields) {
+            if (! fields || ! base) {
                 return;
             }
 
@@ -587,78 +1258,119 @@ const initPage = () => {
             const region = fields.querySelector('[data-location-region]');
             const district = fields.querySelector('[data-location-district]');
             const ward = fields.querySelector('[data-location-ward]');
-            const manualPanels = fields.querySelectorAll('[data-location-manual-panel]');
             const required = fields.dataset.locationRequired === 'true';
             const manualLabel = fields.dataset.locationManualLabel;
+            const optionLists = {
+                country: [],
+                region: [],
+                district: [],
+                ward: [],
+            };
+
             const showManualField = (name, select) => {
                 const panel = fields.querySelector(`[data-location-manual-panel="${name}"]`);
                 const input = fields.querySelector(`[data-location-manual="${name}"]`);
                 const isManual = select.value === manualValue;
 
-                panel?.classList.toggle('d-none', !isManual);
+                panel?.classList.toggle('d-none', ! isManual);
 
                 if (input) {
                     input.required = required && isManual;
                 }
             };
-            const setOptions = (select, placeholder, values, current) => {
-                select.replaceChildren(new Option(placeholder, ''));
 
-                values.forEach((value) => select.add(new Option(value, value)));
+            const setOptions = (select, key, placeholder, values, current = '') => {
+                optionLists[key] = values;
+                const search = fields.querySelector(`[data-location-search="${key}"]`);
+                const query = (search?.value || '').trim().toLowerCase();
+                const filtered = query
+                    ? values.filter((value) => value.toLowerCase().includes(query))
+                    : values;
+
+                select.replaceChildren(new Option(placeholder, ''));
+                filtered.forEach((value) => select.add(new Option(value, value)));
                 select.add(new Option(manualLabel, manualValue));
 
-                select.value = values.includes(current) ? current : current ? manualValue : '';
+                if (values.includes(current)) {
+                    select.value = current;
+                } else if (current) {
+                    select.value = manualValue;
+                } else if (values.length === 0) {
+                    select.value = manualValue;
+                } else {
+                    select.value = '';
+                }
+
+                showManualField(key, select);
 
                 return select.value;
             };
-            const setCountry = () => {
-                const current = country.dataset.current;
-                const selectedCountry = current === 'Tanzania' ? 'Tanzania' : current ? manualValue : '';
 
-                country.value = selectedCountry;
-                showManualField('country', country);
+            const bindSearch = (key, select, placeholder) => {
+                const search = fields.querySelector(`[data-location-search="${key}"]`);
 
-                const manualCountry = fields.querySelector('[data-location-manual="country"]');
+                search?.addEventListener('input', () => {
+                    const current = select.value === manualValue
+                        ? (fields.querySelector(`[data-location-manual="${key}"]`)?.value || select.dataset.current || '')
+                        : select.value;
 
-                if (manualCountry && selectedCountry === manualValue && !manualCountry.value) {
-                    manualCountry.value = current;
+                    setOptions(select, key, placeholder, optionLists[key], current);
+                });
+            };
+
+            const loadRegions = async (current = '') => {
+                if (! country.value || country.value === manualValue) {
+                    return setOptions(region, 'region', 'Choose a region', [], current);
                 }
-            };
-            const setRegion = (data, current = '') => {
-                const regions = country.value === 'Tanzania' ? Object.keys(data) : [];
-                const selected = setOptions(region, 'Choose a region', regions, current);
-                showManualField('region', region);
 
-                return selected;
-            };
-            const setDistrict = (data, current = '') => {
-                const districts = country.value === 'Tanzania' && region.value !== manualValue && region.value
-                    ? Object.keys(data[region.value]?.districts || {})
-                    : [];
-                const selected = setOptions(district, 'Choose a district', districts, current);
-                showManualField('district', district);
+                const items = await fetchItems(`${base}/regions?country=${encodeURIComponent(country.value)}&limit=500`);
 
-                return selected;
-            };
-            const setWard = (data, current = '') => {
-                const wards = country.value === 'Tanzania' && region.value !== manualValue && district.value !== manualValue
-                    ? data[region.value]?.districts?.[district.value]?.wards || []
-                    : [];
-
-                setOptions(ward, 'Choose a ward', wards, current);
-                showManualField('ward', ward);
+                return setOptions(region, 'region', 'Choose a region', items, current);
             };
 
-            setCountry();
+            const loadDistricts = async (current = '') => {
+                if (! country.value || country.value === manualValue || ! region.value || region.value === manualValue) {
+                    return setOptions(district, 'district', 'Choose a district', [], current);
+                }
+
+                const items = await fetchItems(
+                    `${base}/districts?country=${encodeURIComponent(country.value)}&region=${encodeURIComponent(region.value)}&limit=500`,
+                );
+
+                return setOptions(district, 'district', 'Choose a district', items, current);
+            };
+
+            const loadWards = async (current = '') => {
+                if (
+                    ! country.value || country.value === manualValue
+                    || ! region.value || region.value === manualValue
+                    || ! district.value || district.value === manualValue
+                ) {
+                    return setOptions(ward, 'ward', 'Choose a ward', [], current);
+                }
+
+                const items = await fetchItems(
+                    `${base}/wards?country=${encodeURIComponent(country.value)}&region=${encodeURIComponent(region.value)}&district=${encodeURIComponent(district.value)}&limit=500`,
+                );
+
+                return setOptions(ward, 'ward', 'Choose a ward', items, current);
+            };
+
+            bindSearch('country', country, 'Choose a country');
+            bindSearch('region', region, 'Choose a region');
+            bindSearch('district', district, 'Choose a district');
+            bindSearch('ward', ward, 'Choose a ward');
 
             country.addEventListener('change', async () => {
                 showManualField('country', country);
+                fields.querySelector('[data-location-search="region"]').value = '';
+                fields.querySelector('[data-location-search="district"]').value = '';
+                fields.querySelector('[data-location-search="ward"]').value = '';
 
                 try {
-                    const data = await loadLocations(form.dataset.locationUrl);
-                    setRegion(data);
-                    setDistrict(data);
-                    setWard(data);
+                    await loadRegions();
+                    await loadDistricts();
+                    await loadWards();
                 } catch (error) {
                     console.error(error);
                 }
@@ -666,11 +1378,12 @@ const initPage = () => {
 
             region.addEventListener('change', async () => {
                 showManualField('region', region);
+                fields.querySelector('[data-location-search="district"]').value = '';
+                fields.querySelector('[data-location-search="ward"]').value = '';
 
                 try {
-                    const data = await loadLocations(form.dataset.locationUrl);
-                    setDistrict(data);
-                    setWard(data);
+                    await loadDistricts();
+                    await loadWards();
                 } catch (error) {
                     console.error(error);
                 }
@@ -678,10 +1391,10 @@ const initPage = () => {
 
             district.addEventListener('change', async () => {
                 showManualField('district', district);
+                fields.querySelector('[data-location-search="ward"]').value = '';
 
                 try {
-                    const data = await loadLocations(form.dataset.locationUrl);
-                    setWard(data);
+                    await loadWards();
                 } catch (error) {
                     console.error(error);
                 }
@@ -692,38 +1405,20 @@ const initPage = () => {
             });
 
             try {
-                const data = await loadLocations(form.dataset.locationUrl);
-                const selectedRegion = setRegion(data, region.dataset.current);
-                const selectedDistrict = setDistrict(data, district.dataset.current);
+                const countries = await fetchItems(`${base}/countries?limit=300`);
+                const remembered = (select) => select.dataset.current || select.value || '';
 
-                setWard(data, ward.dataset.current);
-                region.dataset.current = selectedRegion;
-                district.dataset.current = selectedDistrict;
+                setOptions(country, 'country', 'Choose a country', countries, remembered(country));
+                await loadRegions(remembered(region));
+                await loadDistricts(remembered(district));
+                await loadWards(remembered(ward));
             } catch (error) {
                 console.error(error);
                 country.value = manualValue;
-                region.replaceChildren(new Option(manualLabel, manualValue));
-                district.replaceChildren(new Option(manualLabel, manualValue));
-                ward.replaceChildren(new Option(manualLabel, manualValue));
-                region.value = manualValue;
-                district.value = manualValue;
-                ward.value = manualValue;
-                manualPanels.forEach((panel) => panel.classList.remove('d-none'));
-
-                const countryManual = fields.querySelector('[data-location-manual="country"]');
-
-                if (countryManual && !countryManual.value) {
-                    countryManual.value = country.dataset.current === 'Tanzania' ? 'Tanzania' : '';
-                }
-
+                setOptions(region, 'region', 'Choose a region', [], region.dataset.current || '');
+                setOptions(district, 'district', 'Choose a district', [], district.dataset.current || '');
+                setOptions(ward, 'ward', 'Choose a ward', [], ward.dataset.current || '');
                 fields.querySelector('[data-location-error]')?.classList.remove('d-none');
-                manualPanels.forEach((panel) => {
-                    const input = panel.querySelector('input');
-
-                    if (input) {
-                        input.required = required;
-                    }
-                });
             }
         };
 
@@ -747,8 +1442,33 @@ const initPage = () => {
 
             const indicators = [...form.querySelectorAll('[data-step-indicator]')];
             const previousButtons = [...form.querySelectorAll('[data-step-back]')];
+            const nextButtons = [...form.querySelectorAll('[data-step-next]')];
             const submitButton = form.querySelector('[data-step-submit]');
             let currentStep = Number(form.dataset.startStep || 1);
+
+            const validateStep = (step) => {
+                const activePanel = panels.find((panel) => Number(panel.dataset.stepPanel) === step);
+
+                if (! activePanel) {
+                    return true;
+                }
+
+                const invalidInput = [...activePanel.querySelectorAll('input, select, textarea')]
+                    .find((input) => ! input.disabled && ! input.checkValidity());
+
+                if (invalidInput) {
+                    invalidInput.reportValidity();
+
+                    return false;
+                }
+
+                return true;
+            };
+
+            const persistStep = () => {
+                form.dataset.currentStep = String(currentStep);
+                form.dispatchEvent(new Event('change', { bubbles: true }));
+            };
 
             const showStep = (step) => {
                 currentStep = Math.min(Math.max(step, 1), panels.length);
@@ -756,7 +1476,7 @@ const initPage = () => {
                 panels.forEach((panel) => {
                     const active = Number(panel.dataset.stepPanel) === currentStep;
 
-                    panel.hidden = !active;
+                    panel.hidden = ! active;
                     panel.querySelectorAll('[data-step-required]').forEach((input) => {
                         input.required = active;
                     });
@@ -765,39 +1485,61 @@ const initPage = () => {
                 indicators.forEach((indicator) => {
                     const active = Number(indicator.dataset.stepIndicator) === currentStep;
 
+                    indicator.classList.toggle('is-active', active);
                     indicator.classList.toggle('bg-primary', active);
-                    indicator.classList.toggle('bg-light', !active);
-                    indicator.classList.toggle('text-dark', !active);
-                    indicator.classList.toggle('border', !active);
+                    indicator.classList.toggle('bg-light', ! active);
+                    indicator.classList.toggle('text-dark', ! active);
+                    indicator.classList.toggle('border', ! active);
+                    indicator.setAttribute('aria-current', active ? 'step' : 'false');
                 });
 
                 previousButtons.forEach((button) => {
                     button.hidden = currentStep === 1;
                 });
 
+                nextButtons.forEach((button) => {
+                    button.hidden = currentStep === panels.length;
+                });
+
                 if (submitButton) {
                     submitButton.hidden = currentStep !== panels.length;
                 }
+
+                persistStep();
             };
 
-            form.querySelectorAll('[data-step-next]').forEach((button) => {
-                button.addEventListener('click', () => {
-                    const activePanel = panels.find((panel) => Number(panel.dataset.stepPanel) === currentStep);
-                    const invalidInput = [...activePanel.querySelectorAll('input, select, textarea')]
-                        .find((input) => !input.checkValidity());
+            const goToStep = (step) => {
+                const target = Math.min(Math.max(step, 1), panels.length);
 
-                    if (invalidInput) {
-                        invalidInput.reportValidity();
+                if (target === currentStep) {
+                    return;
+                }
 
-                        return;
+                if (target > currentStep) {
+                    for (let stepNumber = currentStep; stepNumber < target; stepNumber += 1) {
+                        if (! validateStep(stepNumber)) {
+                            showStep(stepNumber);
+
+                            return;
+                        }
                     }
+                }
 
-                    showStep(currentStep + 1);
-                });
+                showStep(target);
+            };
+
+            nextButtons.forEach((button) => {
+                button.addEventListener('click', () => goToStep(currentStep + 1));
             });
 
             previousButtons.forEach((button) => {
-                button.addEventListener('click', () => showStep(currentStep - 1));
+                button.addEventListener('click', () => goToStep(currentStep - 1));
+            });
+
+            form.querySelectorAll('[data-step-jump]').forEach((button) => {
+                button.addEventListener('click', () => {
+                    goToStep(Number(button.dataset.stepJump || 1));
+                });
             });
 
             showStep(currentStep);

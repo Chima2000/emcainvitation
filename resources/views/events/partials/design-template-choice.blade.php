@@ -8,7 +8,9 @@
         </span>
         <span class="d-flex justify-content-between gap-1 small mt-2">
             <span class="fw-semibold text-truncate">{{ $template->name }}</span>
-            @if ($template->host_only)
+            @if ($template->isHostCard())
+                <span class="text-success text-nowrap">{{ __('My card') }}</span>
+            @elseif ($template->host_only)
                 <span class="text-body text-nowrap">{{ __('For hosts') }}</span>
             @endif
         </span>

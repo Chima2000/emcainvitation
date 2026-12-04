@@ -1,9 +1,10 @@
 @extends('layouts.dashboard')
 
-@section('title', __('Design the card'))
-@section('heading', __('Design the card'))
+@section('title', __('Edit invitation'))
+@section('heading', __('Edit invitation'))
 @section('subheading')
     <a href="{{ route('events.show', $event) }}">{{ __('Back to :title', ['title' => $event->title]) }}</a>
+    <span class="text-body"> · {{ __('Event details, card look and text positions in one place.') }}</span>
 @endsection
 
 @php
@@ -19,6 +20,7 @@
         'portrait_url' => $template->portraitUrl(),
         'portrait_slot' => $template->portraitSlot(),
         'scene' => $template->scene(),
+        'text_slots' => \App\Support\CardTextSlots::forEditor($template->textSlots()),
         'headline' => $template->shownHeadline(),
         'message' => $template->shownMessage(),
     ]])->put('', [
@@ -32,6 +34,7 @@
         'portrait_url' => null,
         'portrait_slot' => null,
         'scene' => null,
+        'text_slots' => \App\Support\CardTextSlots::defaults(),
         'headline' => null,
         'message' => null,
     ]);
@@ -61,19 +64,35 @@
             <div class="col-xl-6 order-2 order-xl-1">
                 <div class="card">
                     <div class="card-header">
-                        <h2 class="card-title h6 mb-1">{{ __('1. Start from a template') }}</h2>
-                        <small class="text-body">{{ __('Templates are made by the Jumuika Pass team. Pick one, then change anything you like below.') }}</small>
+                        <h2 class="card-title h6 mb-1">{{ __('Event details') }}</h2>
+                        <small class="text-body">{{ __('Title, hosts, date, venue and dress colours. The live preview updates as you type.') }}</small>
+                    </div>
+                    <div class="card-body">
+                        @include('events.partials.fields', [
+                            'fieldId' => 'invite-',
+                            'hideTemplatePicker' => true,
+                            'showIntent' => true,
+                        ])
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title h6 mb-1">{{ __('Card artwork') }}</h2>
+                        <small class="text-body">{{ __('Pick a catalog card or one of your Canva cards, then place the text on the preview.') }}</small>
                     </div>
                     <div class="card-body">
                         <label class="form-label" for="template-search">{{ __('Search templates') }}</label>
                         <input type="search" id="template-search" class="form-control mb-3" placeholder="{{ __('Search templates') }}" data-template-search>
+                        @if ($selectedTemplateId === '')
+                            <input type="hidden" name="invitation_template_id" value="">
+                        @endif
                         <div class="row g-2">
                             <div class="col-6 col-md-4">
-                                <label class="d-block border rounded-3 p-2 h-100 emca-design-choice">
-                                    <input type="radio" class="visually-hidden" name="invitation_template_id" value="" @checked($selectedTemplateId === '')>
-                                    <span class="d-flex align-items-center justify-content-center rounded-2 border text-center small text-body" style="min-height: 92px; background: {{ $defaultDesign['paper'] }};">{{ __('Plain card') }}</span>
-                                    <span class="d-block small fw-semibold mt-2">{{ __('No template') }}</span>
-                                </label>
+                                <a href="{{ route('template-library.index', ['event' => $event]) }}" class="d-block border rounded-3 p-2 h-100 text-decoration-none emca-design-choice">
+                                    <span class="d-flex align-items-center justify-content-center rounded-2 border text-center small text-body" style="min-height: 92px; background: {{ $defaultDesign['paper'] }};">{{ __('Browse all cards') }}</span>
+                                    <span class="d-block small fw-semibold mt-2 text-body">{{ __('Templates') }}</span>
+                                </a>
                             </div>
                             @foreach ($shownTemplates as $template)
                                 @include('events.partials.design-template-choice', ['template' => $template, 'selectedTemplateId' => $selectedTemplateId])
@@ -93,11 +112,23 @@
 
                 <div class="card">
                     <div class="card-header">
-                        <h2 class="card-title h6 mb-1">{{ __('Design in Canva') }}</h2>
-                        <small class="text-body">{{ __('You will be able to design this card in Canva and bring it back here. That connection is not open yet.') }}</small>
+                        <h2 class="card-title h6 mb-1">{{ __('Artwork') }}</h2>
+                        <small class="text-body">{{ __('Edit this event’s Canva card, bring the picture back, or pick one of your saved Canva templates.') }}</small>
                     </div>
-                    <div class="card-body">
-                        <button type="button" class="btn btn-light" disabled>{{ __('Open Canva') }}</button>
+                    <div class="card-body d-flex flex-wrap gap-2">
+                        @if (auth()->user()->isLead())
+                            <button type="button" class="btn btn-light" disabled>{{ __('Open Canva') }}</button>
+                        @else
+                            <a href="{{ route('canva.event', $event) }}" class="btn btn-primary" target="_blank" rel="noopener">{{ __('Edit card in Canva') }}</a>
+                            @if (filled($event->card_design['canva_design_id'] ?? null) || filled($event->template?->canva_design_id))
+                                <form method="POST" action="{{ route('canva.event.import', $event) }}">
+                                    @csrf
+                                    <button type="submit" class="btn btn-light">{{ __('Bring picture back') }}</button>
+                                </form>
+                            @endif
+                            <a href="{{ route('template-library.index', ['event' => $event, 'mine' => 1]) }}" class="btn btn-light">{{ __('Pick from my templates') }}</a>
+                        @endif
+                        @error('canva')<div class="invalid-feedback d-block w-100">{{ $message }}</div>@enderror
                     </div>
                 </div>
 
@@ -111,8 +142,8 @@
                 <div class="card">
                     <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
                         <div>
-                            <h2 class="card-title h6 mb-1">{{ __('2. Colours, font and layout') }}</h2>
-                            <small class="text-body">{{ __('The preview changes as you choose.') }}</small>
+                            <h2 class="card-title h6 mb-1">{{ __('Colours, font and layout') }}</h2>
+                            <small class="text-body">{{ __('These stay on this invitation even if you refresh the picture in Canva.') }}</small>
                         </div>
                         <button type="button" class="btn btn-sm btn-light" data-designer-reset>
                             <i class="fi fi-rr-rotate-left me-1"></i> {{ __('Back to the template look') }}
@@ -157,7 +188,7 @@
 
                 <div class="card">
                     <div class="card-header">
-                        <h2 class="card-title h6 mb-1">{{ __('3. Background picture') }}</h2>
+                        <h2 class="card-title h6 mb-1">{{ __('Background picture') }}</h2>
                         <small class="text-body">{{ __('Optional. A photo of the couple, the venue or a pattern. JPG, PNG or WEBP up to 4 MB.') }}</small>
                     </div>
                     <div class="card-body">
@@ -172,8 +203,8 @@
                         @endif
                         <input type="file" class="form-control @error('background') is-invalid @enderror" name="background" accept="image/jpeg,image/png,image/webp" data-designer-background>
                         @error('background')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        <div class="form-check mt-3">
-                            <input class="form-check-input" type="checkbox" id="design-hide-template-background" name="hide_template_background" value="1" data-designer-hide-template-background @checked(old('hide_template_background', ! empty($custom['hide_background'])))>
+                        <div class="form-check form-switch mt-3">
+                            <input class="form-check-input" type="checkbox" role="switch" id="design-hide-template-background" name="hide_template_background" value="1" data-designer-hide-template-background @checked(old('hide_template_background', ! empty($custom['hide_background'])))>
                             <label class="form-check-label" for="design-hide-template-background">{{ __('Do not use the template picture') }}</label>
                         </div>
                     </div>
@@ -200,35 +231,104 @@
                 </div>
                 @endif
 
-                <div class="card">
-                    <div class="card-header">
-                        <h2 class="card-title h6 mb-1">{{ __('4. Words on the card') }}</h2>
-                        <small class="text-body">{{ __('Leave a field empty to use the template wording.') }}</small>
+                @unless (auth()->user()->isLead())
+                    @php
+                        $slotLabels = [
+                            'kicker' => __('Event type'),
+                            'hosts' => __('Hosts'),
+                            'guest' => __('Guest name'),
+                            'title' => __('Event title'),
+                            'details' => __('Date and venue'),
+                            'message' => __('Message on the card'),
+                            'headline' => __('Card headline'),
+                            'footer' => __('Card number / QR'),
+                        ];
+                        $slotsValue = old('text_slots', $textSlots);
+                        $slotsValue = is_string($slotsValue) ? $slotsValue : json_encode($slotsValue);
+                    @endphp
+                    <div class="card">
+                        <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
+                            <div>
+                                <h2 class="card-title h6 mb-1">{{ __('Text positions') }}</h2>
+                                <small class="text-body">{{ __('Drag blocks to move or resize them on the preview. This invitation keeps the layout you save here.') }}</small>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-light" data-designer-reset-slots>{{ __('Reset positions') }}</button>
+                        </div>
+                        <div class="card-body" data-designer-slot-tools>
+                            <input type="hidden" name="text_slots" value="{{ $slotsValue }}" data-designer-slots>
+                            <div class="mb-3">
+                                <label class="form-label" for="designer-slot-key">{{ __('Text block') }}</label>
+                                <select class="form-select" id="designer-slot-key" data-designer-slot-key>
+                                    @foreach ($slotLabels as $key => $label)
+                                        <option value="{{ $key }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label" for="designer-slot-top">{{ __('Top %') }}</label>
+                                    <input type="number" class="form-control" id="designer-slot-top" min="0" max="100" step="0.5" data-designer-slot-top>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label" for="designer-slot-left">{{ __('Left %') }}</label>
+                                    <input type="number" class="form-control" id="designer-slot-left" min="0" max="100" step="0.5" data-designer-slot-left>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label" for="designer-slot-width">{{ __('Width %') }}</label>
+                                    <input type="number" class="form-control" id="designer-slot-width" min="10" max="100" step="0.5" data-designer-slot-width>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label" for="designer-slot-height">{{ __('Height %') }}</label>
+                                    <input type="number" class="form-control" id="designer-slot-height" min="4" max="100" step="0.5" data-designer-slot-height placeholder="{{ __('Auto') }}">
+                                </div>
+                            </div>
+                            <div class="mt-3">
+                                <label class="form-label" for="designer-slot-align">{{ __('Align') }}</label>
+                                <select class="form-select" id="designer-slot-align" data-designer-slot-align>
+                                    <option value="left">{{ __('Left') }}</option>
+                                    <option value="center">{{ __('Center') }}</option>
+                                    <option value="right">{{ __('Right') }}</option>
+                                </select>
+                            </div>
+                            @error('text_slots')<div class="invalid-feedback d-block mt-2">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="card-footer d-flex flex-wrap gap-2 justify-content-between">
+                            <button type="submit" form="delete-event-form" class="btn btn-outline-danger">{{ __('Delete event') }}</button>
+                            <div class="d-flex flex-wrap gap-2">
+                                <a href="{{ route('events.show', $event) }}" class="btn btn-light">{{ __('Cancel') }}</a>
+                                <button type="submit" class="btn btn-light" name="intent" value="draft"><i class="fi fi-rr-disk me-1"></i> {{ __('Save draft') }}</button>
+                                @unless (auth()->user()->isLead())
+                                    <button type="submit" class="btn btn-primary" name="intent" value="submit">{{ __('Submit for verification') }}</button>
+                                @endunless
+                            </div>
+                        </div>
                     </div>
-                    <div class="card-body">
-                        <x-field name="headline" label="{{ __('Card headline') }}">
-                            <x-input name="headline" value="{{ old('headline', $event->headline) }}" maxlength="160" data-designer-text="headline" />
-                        </x-field>
-                        <x-field name="message" label="{{ __('Message on the card') }}">
-                            <textarea id="message" name="message" rows="4" maxlength="2000" class="form-control @error('message') is-invalid @enderror" data-designer-text="message">{{ old('message', $event->message) }}</textarea>
-                        </x-field>
-                        <x-field name="dress_code" label="{{ __('Dress code') }}">
-                            <x-input name="dress_code" value="{{ old('dress_code', $event->dress_code) }}" maxlength="120" data-designer-text="dress_code" />
-                        </x-field>
-                        <small class="text-body d-block">{{ __('To change the title, names, date or venue, use Edit event.') }} <a href="{{ route('events.edit', $event) }}">{{ __('Edit event') }}</a></small>
+                @else
+                    <div class="card">
+                        <div class="card-footer d-flex flex-wrap gap-2 justify-content-between">
+                            <button type="submit" form="delete-event-form" class="btn btn-outline-danger">{{ __('Delete event') }}</button>
+                            <div class="d-flex flex-wrap gap-2">
+                                <a href="{{ route('events.show', $event) }}" class="btn btn-light">{{ __('Cancel') }}</a>
+                                <button type="submit" class="btn btn-light" name="intent" value="draft"><i class="fi fi-rr-disk me-1"></i> {{ __('Save draft') }}</button>
+                                @unless (auth()->user()->isLead())
+                                    <button type="submit" class="btn btn-primary" name="intent" value="submit">{{ __('Submit for verification') }}</button>
+                                @endunless
+                            </div>
+                        </div>
                     </div>
-                    <div class="card-footer d-flex flex-wrap gap-2 justify-content-end">
-                        <a href="{{ route('events.show', $event) }}" class="btn btn-light">{{ __('Cancel') }}</a>
-                        <x-button><i class="fi fi-rr-disk me-1"></i> {{ __('Save design') }}</x-button>
-                    </div>
-                </div>
+                @endunless
             </div>
 
             <div class="col-xl-6 order-1 order-xl-2">
-                <div class="emca-design-preview mb-4">
-                    <p class="text-body small mb-2"><i class="fi fi-rr-eye me-1"></i> {{ __('Live preview. Each guest also sees their own QR code and card number.') }}</p>
+                <div class="emca-design-preview mb-4 sticky-top" style="top: 1rem; z-index: 2;">
+                    <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-2">
+                        <p class="text-body small mb-0"><i class="fi fi-rr-eye me-1"></i> {{ __('Live preview — drag text to place or resize it. Guests see the same layout.') }}</p>
+                        <button type="submit" class="btn btn-sm btn-primary" name="intent" value="draft"><i class="fi fi-rr-disk me-1"></i> {{ __('Save') }}</button>
+                    </div>
                     <x-invitation-card
                         data-designer-preview
+                        data-preview-placeholders="1"
+                        @class(['is-editing' => ! auth()->user()->isLead()])
                         :design="$design"
                         :kicker="$event->cardKicker()"
                         :title="$event->title"
@@ -240,11 +340,16 @@
                         :dress-code="$event->dress_code"
                         :dress-code-colors="$event->dress_code_colors ?? []"
                         :lines="$event->weddingCardLines()"
+                        placeholders
                         serial="JP-0001"
                     />
                 </div>
             </div>
         </div>
+    </form>
+    <form id="delete-event-form" class="d-none" method="POST" action="{{ route('events.destroy', $event) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from(__('Delete this event and its guest list?')) }})">
+        @csrf
+        @method('DELETE')
     </form>
 @endsection
 
@@ -260,17 +365,147 @@
 
             const templates = @json($templateData);
             const ownBackground = @json($ownBackgroundUrl);
+            const ownCanvaArtwork = @json(filled($custom['canva_design_id'] ?? null));
             const ownPortrait = @json($ownPortraitUrl);
             const fallbackHeadline = @json(__('You are invited'));
             const dressPrefix = @json(__('Dress: :code', ['code' => '__CODE__']));
+            const placeholderCopy = {
+                title: @json(__('Event title')),
+                when: @json(__('Your date and time')),
+                venue: @json(__('Your venue')),
+                message: @json(__('Message on the card')),
+                hosts: @json(__('Your names here')),
+            };
+            const usesPlaceholders = preview.dataset.previewPlaceholders === '1';
             const layouts = @json(collect($layouts)->map->value->values());
+            const defaults = @json(\App\Support\CardTextSlots::defaults());
+            const slotsInput = form.querySelector('[data-designer-slots]');
+            const slotKey = form.querySelector('[data-designer-slot-key]');
+            const slotTop = form.querySelector('[data-designer-slot-top]');
+            const slotLeft = form.querySelector('[data-designer-slot-left]');
+            const slotWidth = form.querySelector('[data-designer-slot-width]');
+            const slotHeight = form.querySelector('[data-designer-slot-height]');
+            const slotAlign = form.querySelector('[data-designer-slot-align]');
+            const canPlace = Boolean(slotsInput);
             let uploadedBackground = null;
             let uploadedPortrait = null;
+            let slots = (() => {
+                if (!slotsInput) {
+                    return { ...defaults };
+                }
+
+                try {
+                    return { ...defaults, ...JSON.parse(slotsInput.value || '{}') };
+                } catch (error) {
+                    return { ...defaults };
+                }
+            })();
+            let activeKey = slotKey?.value || 'headline';
+            let slotBindings = null;
 
             const field = (name) => form.querySelector(`[name="${name}"]`);
             const checked = (name) => form.querySelector(`[name="${name}"]:checked`);
             const currentTemplate = () => templates[checked('invitation_template_id')?.value ?? ''] ?? templates[''];
             const previewField = (name) => preview.querySelector(`[data-card-field="${name}"]`);
+            const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+            const round = (value) => Math.round(value * 2) / 2;
+
+            const writeSlots = () => {
+                if (slotsInput) {
+                    slotsInput.value = JSON.stringify(slots);
+                }
+            };
+
+            const applySlotStyles = () => {
+                if (!canPlace) {
+                    return;
+                }
+
+                preview.classList.add('jp-card--placed', 'is-editing');
+                [...preview.classList].filter((name) => name === 'jp-card--scene' || name.startsWith('jp-card--scene-')).forEach((name) => preview.classList.remove(name));
+
+                preview.querySelectorAll('[data-card-slot]').forEach((node) => {
+                    const key = node.dataset.cardSlot;
+                    const slot = slots[key];
+
+                    node.classList.toggle('is-active', key === activeKey);
+
+                    if (!slot) {
+                        return;
+                    }
+
+                    node.style.top = `${slot.top}%`;
+                    node.style.left = `${slot.left}%`;
+                    node.style.width = `${slot.width}%`;
+                    node.style.textAlign = slot.align;
+
+                    if (typeof slot.height === 'number') {
+                        node.style.height = `${slot.height}%`;
+                    } else {
+                        node.style.removeProperty('height');
+                    }
+                });
+
+                slotBindings?.paintHandles();
+            };
+
+            const syncTools = () => {
+                const slot = slots[activeKey] || defaults[activeKey];
+
+                if (!slot) {
+                    return;
+                }
+
+                if (slotKey) {
+                    slotKey.value = activeKey;
+                }
+
+                if (slotTop) {
+                    slotTop.value = slot.top;
+                }
+
+                if (slotLeft) {
+                    slotLeft.value = slot.left;
+                }
+
+                if (slotWidth) {
+                    slotWidth.value = slot.width;
+                }
+
+                if (slotHeight) {
+                    slotHeight.value = typeof slot.height === 'number' ? slot.height : '';
+                }
+
+                if (slotAlign) {
+                    slotAlign.value = slot.align;
+                }
+            };
+
+            const selectSlot = (key) => {
+                if (!slots[key]) {
+                    return;
+                }
+
+                activeKey = key;
+                syncTools();
+                applySlotStyles();
+            };
+
+            const updateActiveSlot = (patch) => {
+                const next = {
+                    ...slots[activeKey],
+                    ...patch,
+                };
+
+                if (Object.prototype.hasOwnProperty.call(patch, 'height') && (patch.height === null || patch.height === '')) {
+                    delete next.height;
+                }
+
+                slots[activeKey] = next;
+                writeSlots();
+                syncTools();
+                applySlotStyles();
+            };
 
             const backgroundUrl = () => {
                 if (uploadedBackground) {
@@ -311,10 +546,15 @@
                 const show = Boolean(slot && url);
 
                 preview.classList.toggle('jp-card--has-photo', show);
-                [...preview.classList].filter((name) => name === 'jp-card--scene' || name.startsWith('jp-card--scene-')).forEach((name) => preview.classList.remove(name));
 
-                if (usingTemplateArt && template.scene) {
-                    preview.classList.add('jp-card--scene', `jp-card--scene-${template.scene}`);
+                if (!canPlace) {
+                    [...preview.classList].filter((name) => name === 'jp-card--scene' || name.startsWith('jp-card--scene-')).forEach((name) => preview.classList.remove(name));
+
+                    if (ownBackground && background === ownBackground && ownCanvaArtwork) {
+                        preview.classList.add('jp-card--scene', 'jp-card--scene-canva');
+                    } else if (usingTemplateArt && template.scene) {
+                        preview.classList.add('jp-card--scene', `jp-card--scene-${template.scene}`);
+                    }
                 }
 
                 if (!photo) {
@@ -359,17 +599,61 @@
                 }
                 preview.style.setProperty('--jp-bg', background ? `url("${background}")` : 'none');
                 applyPortrait(template);
+                applySlotStyles();
 
                 layouts.forEach((name) => preview.classList.toggle(`jp-card--${name}`, name === layout));
 
-                previewField('kicker').textContent = template.kicker;
-                previewField('headline').textContent = field('headline').value.trim() || template.headline || fallbackHeadline;
+                const typeLabel = form.querySelector('[name="type"]')?.selectedOptions?.[0]?.textContent?.trim() || '';
+                previewField('kicker').textContent = field('kicker')?.value.trim() || template.kicker || typeLabel;
 
-                const message = field('message').value.trim() || template.message || '';
-                previewField('message').textContent = message;
-                previewField('message').hidden = message === '';
+                const fillPreview = (name, value) => {
+                    const node = previewField(name);
 
-                const dress = field('dress_code').value.trim();
+                    if (!node) {
+                        return;
+                    }
+
+                    const empty = value === '';
+
+                    if (usesPlaceholders && empty && placeholderCopy[name]) {
+                        node.textContent = placeholderCopy[name];
+                        node.classList.add('jp-card__is-placeholder');
+                        node.hidden = false;
+
+                        return;
+                    }
+
+                    node.classList.remove('jp-card__is-placeholder');
+                    node.textContent = value;
+                    node.hidden = empty;
+                };
+
+                fillPreview('title', field('title')?.value.trim() || '');
+
+                const orgHost = form.querySelector('[data-organization-host-toggle]')?.checked;
+                const hosts = orgHost
+                    ? (field('organization_name')?.value.trim() || '')
+                    : [field('host_name')?.value.trim(), field('partner_name')?.value.trim()].filter(Boolean).join(' & ');
+                fillPreview('hosts', hosts);
+
+                const whenInput = field('event_date')?.value;
+                let whenText = '';
+
+                if (whenInput) {
+                    const whenDate = new Date(whenInput);
+                    whenText = Number.isNaN(whenDate.getTime())
+                        ? whenInput
+                        : whenDate.toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+                }
+
+                fillPreview('when', whenText);
+                fillPreview('venue', field('venue')?.value.trim() || '');
+
+                previewField('headline').textContent = field('headline')?.value.trim() || template.headline || fallbackHeadline;
+
+                fillPreview('message', field('message')?.value.trim() || template.message || '');
+
+                const dress = field('dress_code')?.value.trim() || '';
                 previewField('dress_code').textContent = dress ? dressPrefix.replace('__CODE__', dress) : '';
                 previewField('dress_code').hidden = dress === '';
             };
@@ -386,6 +670,12 @@
                 form.querySelectorAll('[name="layout"]').forEach((radio) => {
                     radio.checked = radio.value === template.layout;
                 });
+
+                if (canPlace) {
+                    slots = { ...defaults, ...(template.text_slots || {}) };
+                    writeSlots();
+                    syncTools();
+                }
 
                 render();
             };
@@ -433,6 +723,57 @@
                 uploadedPortrait = file ? URL.createObjectURL(file) : null;
                 render();
             });
+
+            if (canPlace) {
+                const attachSlotInteractions = () => {
+                    if (typeof window.emcaBindCardSlotInteractions !== 'function') {
+                        window.setTimeout(attachSlotInteractions, 20);
+
+                        return;
+                    }
+
+                    slotBindings = window.emcaBindCardSlotInteractions({
+                        preview,
+                        getSlots: () => slots,
+                        setSlots: (next) => {
+                            slots = next;
+                        },
+                        selectSlot,
+                        onChange: () => {
+                            writeSlots();
+                            syncTools();
+                            applySlotStyles();
+                        },
+                    });
+                    applySlotStyles();
+                };
+
+                attachSlotInteractions();
+
+                slotKey?.addEventListener('change', () => selectSlot(slotKey.value));
+                slotTop?.addEventListener('input', () => updateActiveSlot({ top: round(clamp(Number(slotTop.value) || 0, 0, 100)) }));
+                slotLeft?.addEventListener('input', () => updateActiveSlot({ left: round(clamp(Number(slotLeft.value) || 0, 0, 100)) }));
+                slotWidth?.addEventListener('input', () => updateActiveSlot({ width: round(clamp(Number(slotWidth.value) || 10, 10, 100)) }));
+                slotHeight?.addEventListener('input', () => {
+                    if (slotHeight.value === '') {
+                        updateActiveSlot({ height: null });
+
+                        return;
+                    }
+
+                    updateActiveSlot({ height: round(clamp(Number(slotHeight.value) || 4, 4, 100)) });
+                });
+                slotAlign?.addEventListener('change', () => updateActiveSlot({ align: slotAlign.value }));
+                form.querySelector('[data-designer-reset-slots]')?.addEventListener('click', () => {
+                    slots = { ...defaults, ...(currentTemplate().text_slots || {}) };
+                    writeSlots();
+                    selectSlot(activeKey);
+                    render();
+                });
+
+                writeSlots();
+                syncTools();
+            }
 
             form.addEventListener('input', render);
             form.addEventListener('change', render);

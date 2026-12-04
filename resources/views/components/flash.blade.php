@@ -1,25 +1,21 @@
 @php
     $walletProblem = session('wallet_paused') ?? $errors->first('wallet');
     $canTopUp = auth()->check() && ! auth()->user()->isSuperAdmin() && ! auth()->user()->isLead();
+    $swalStatus = session('status');
+    $swalError = session('error');
 @endphp
 
-@if (session('status'))
-    <div class="alert alert-success" role="status" data-emca-dismiss>
-        {{ session('status') }}
-    </div>
+@if ($swalStatus)
+    <div class="d-none" data-emca-swal data-emca-swal-icon="success" data-emca-swal-title="{{ __('Saved') }}">{{ $swalStatus }}</div>
 @endif
 
-@if (session('error'))
-    <div class="alert alert-danger" role="alert" data-emca-dismiss>
-        {{ session('error') }}
-    </div>
+@if ($swalError)
+    <div class="d-none" data-emca-swal data-emca-swal-icon="error" data-emca-swal-title="{{ __('Something went wrong') }}">{{ $swalError }}</div>
 @endif
 
-@foreach (['top_up', 'package_id'] as $flashErrorKey)
+@foreach (['top_up', 'package_id', 'canva'] as $flashErrorKey)
     @if ($errors->has($flashErrorKey))
-        <div class="alert alert-danger" role="alert" data-emca-dismiss>
-            {{ $errors->first($flashErrorKey) }}
-        </div>
+        <div class="d-none" data-emca-swal data-emca-swal-icon="error" data-emca-swal-title="{{ __('Something went wrong') }}">{{ $errors->first($flashErrorKey) }}</div>
     @endif
 @endforeach
 

@@ -21,6 +21,7 @@ class EventCommitteeController extends Controller
 
     public function store(EventCommitteeRequest $request, Event $event): RedirectResponse
     {
+        $this->requireEventModule($event, 'committees');
         $attributes = $request->validated();
         $isDoor = $request->boolean('is_door');
 

@@ -12,7 +12,7 @@
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('Close') }}"></button>
             </div>
-            <form method="POST" action="{{ route('admin.users.store') }}" data-multistep data-location-form data-location-url="{{ asset('data/tanzania-locations.json') }}" data-start-step="{{ $errors->hasAny(['country', 'country_manual', 'region', 'region_manual', 'district', 'district_manual', 'ward', 'ward_manual', 'street', 'address_line']) ? 2 : 1 }}">
+            <form method="POST" action="{{ route('admin.users.store') }}" data-multistep data-location-form data-locations-base="{{ url('/locations') }}" data-start-step="{{ $errors->hasAny(['country', 'country_manual', 'region', 'region_manual', 'district', 'district_manual', 'ward', 'ward_manual', 'street', 'address_line']) ? 2 : 1 }}">
                 @csrf
                 <div class="modal-body">
                     <div class="d-flex gap-2 mb-4" aria-label="{{ __('Onboarding steps') }}">
