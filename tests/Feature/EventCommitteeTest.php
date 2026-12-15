@@ -19,7 +19,7 @@ test('CSV guest imports retain gender in header and headerless formats', functio
                 "name,phone,email,gender,party_size\nAsha Mushi,255712345678,asha@example.com,female,2\n",
             ),
         ])
-        ->assertRedirect(route('events.show', $event));
+        ->assertRedirect(route('events.guests.index', $event));
 
     $this->actingAs($host)
         ->post(route('events.guests.import', $event), [
@@ -28,7 +28,7 @@ test('CSV guest imports retain gender in header and headerless formats', functio
                 "Juma Said,255712345677,juma@example.com,male,2\n",
             ),
         ])
-        ->assertRedirect(route('events.show', $event));
+        ->assertRedirect(route('events.guests.index', $event));
 
     $this->actingAs($host)
         ->post(route('events.guests.import', $event), [
@@ -37,7 +37,7 @@ test('CSV guest imports retain gender in header and headerless formats', functio
                 "Baraka Juma,255712345679,baraka@example.com,3\n",
             ),
         ])
-        ->assertRedirect(route('events.show', $event));
+        ->assertRedirect(route('events.guests.index', $event));
 
     $this->assertDatabaseHas('guests', [
         'event_id' => $event->id,
@@ -69,7 +69,7 @@ test('a host can save gender on event guests and invalid gender is rejected', fu
             'gender' => GuestGender::Female->value,
             'party_size' => 1,
         ])
-        ->assertRedirect(route('events.show', $event));
+        ->assertRedirect(route('events.guests.index', $event));
 
     $this->assertDatabaseHas('guests', [
         'event_id' => $event->id,
@@ -78,13 +78,13 @@ test('a host can save gender on event guests and invalid gender is rejected', fu
     ]);
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.guests.index', $event))
         ->post(route('events.guests.store', $event), [
             'name' => 'Invalid Gender',
             'gender' => 'unknown',
             'party_size' => 1,
         ])
-        ->assertRedirect(route('events.show', $event))
+        ->assertRedirect(route('events.guests.index', ['event' => $event, 'modal' => 'add']))
         ->assertSessionHasErrors('gender');
 
     $this->assertDatabaseCount('guests', 1);
@@ -116,7 +116,7 @@ test('a host can create a committee from event guests and its participants remai
         ->assertSee($participant->name);
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.committees.index', $event))
         ->assertOk()
         ->assertSee(__('Committees'))
         ->assertSee('Food Committee')
@@ -130,13 +130,13 @@ test('a committee leader must be a selected participant', function () {
     $participant = Guest::factory()->for($event)->create();
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.committees.index', $event))
         ->post(route('events.committees.store', $event), [
             'name' => 'Food Committee',
             'leader_guest_id' => $leader->id,
             'participant_ids' => [$participant->id],
         ])
-        ->assertRedirect(route('events.show', $event))
+        ->assertRedirect(route('events.committees.index', ['event' => $event, 'modal' => 'main']))
         ->assertSessionHasErrors([
             'leader_guest_id' => __('The committee leader must also be selected as a participant.'),
         ]);
@@ -155,13 +155,13 @@ test('a committee cannot include guests from another event', function () {
     $otherGuest = Guest::factory()->for($otherEvent)->create();
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.committees.index', $event))
         ->post(route('events.committees.store', $event), [
             'name' => 'Food Committee',
             'leader_guest_id' => $guest->id,
             'participant_ids' => [$guest->id, $otherGuest->id],
         ])
-        ->assertRedirect(route('events.show', $event))
+        ->assertRedirect(route('events.committees.index', ['event' => $event, 'modal' => 'main']))
         ->assertSessionHasErrors('participant_ids.1');
 
     $this->assertDatabaseMissing('committees', [
@@ -207,9 +207,9 @@ test('updating and removing a committee retains its budget lines and clears thei
     ]);
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.committees.index', $event))
         ->assertOk()
-        ->assertSee('data-emca-confirm="'.e(__('Remove this committee? Its budget lines will stay in the event budget.')).'"', false);
+        ->assertSee('data-emca-confirm="'.e(__('Remove the main committee?')).'"', false);
 
     $this->actingAs($host)
         ->delete(route('events.committees.destroy', [$event, $committee]))
@@ -224,7 +224,7 @@ test('updating and removing a committee retains its budget lines and clears thei
     ]);
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.budget.index', $event))
         ->assertOk()
         ->assertSee('Catering')
         ->assertSee('50,000');
@@ -246,7 +246,7 @@ test('budget lines must use an event committee and name its sector', function ()
     ]);
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.budget.index', $event))
         ->post(route('events.budget-items.store', $event), [
             'kind' => BudgetKind::Expense->value,
             'label' => 'Invalid venue',
@@ -254,18 +254,18 @@ test('budget lines must use an event committee and name its sector', function ()
             'committee_id' => $otherCommittee->id,
             'sector' => 'Venue',
         ])
-        ->assertRedirect(route('events.show', $event).'#budget')
+        ->assertRedirect(route('events.budget.index', ['event' => $event, 'modal' => 'add']))
         ->assertSessionHasErrors('committee_id');
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.budget.index', $event))
         ->post(route('events.budget-items.store', $event), [
             'kind' => BudgetKind::Expense->value,
             'label' => 'Uncategorized food',
             'amount' => 10000,
             'committee_id' => $committee->id,
         ])
-        ->assertRedirect(route('events.show', $event).'#budget')
+        ->assertRedirect(route('events.budget.index', ['event' => $event, 'modal' => 'add']))
         ->assertSessionHasErrors('sector');
 
     $this->actingAs($host)
@@ -359,7 +359,7 @@ test('the guest CSV template matches the guest fields and an import keeps notes'
             'guests.csv',
             "notes,name,phone,email,gender,party_size\nFamily,Asha Mushi,0712345678,asha@example.com,female,2\n",
         ),
-    ])->assertRedirect(route('events.show', $event));
+    ])->assertRedirect(route('events.guests.index', $event));
 
     $this->assertDatabaseHas('guests', [
         'event_id' => $event->id,
@@ -380,7 +380,7 @@ test('the guest list shows email and gender in their own columns', function () {
     ]);
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.guests.index', $event))
         ->assertOk()
         ->assertSee('<th>'.e(__('Email')).'</th>', false)
         ->assertSee('<th>'.e(__('Gender')).'</th>', false)
@@ -409,29 +409,38 @@ test('a guest added later stays off an existing committee until the host adds th
     ]);
     $committee->guests()->sync([$leader->id]);
 
-    $page = $this->actingAs($host)->get(route('events.show', $event));
+    $page = $this->actingAs($host)->get(route('events.committees.index', $event));
 
     $page->assertOk()
-        ->assertSee('col-12 col-lg-6', false)
+        ->assertSee('id="committee-sub-modal"', false)
+        ->assertSee(__('Main committee'))
+        ->assertSee(route('events.committees.index', ['event' => $event, 'edit' => $committee->getRouteKey()]), false)
+        ->assertSee(__('Edit'))
+        ->assertDontSee('data-committee-add-toggle=', false);
+    expect($page->getContent())
+        ->toContain('data-committee-members="'.$committee->id.'"')
+        ->toContain('Asha Mushi')
+        ->not->toContain('add-committee-'.$committee->id.'-participant-'.$leader->id);
+
+    $this->actingAs($host)
+        ->get(route('events.committees.index', [
+            'event' => $event,
+            'edit' => $committee->getRouteKey(),
+        ]))
+        ->assertOk()
+        ->assertSee('id="committee-edit-modal"', false)
+        ->assertSee('data-emca-open="1"', false)
         ->assertSee('emca-fit-name', false)
-        ->assertSeeInOrder([
-            'form="save-committee-'.$committee->id.'"',
-            'data-committee-add-toggle="add-committee-'.$committee->id.'"',
-        ], false)
         ->assertSee(__('Add guests'))
-        ->assertSee(__('Edit committee'))
-        ->assertSee('data-committee-open-label="'.e(__('Close')).'"', false);
-    $members = str($page->getContent())->between(
-        'data-committee-members="'.$committee->id.'"',
-        'data-committee-add="'.$committee->id.'"',
-    );
-    expect($members->toString())->toContain('Asha Mushi')->not->toContain('Neema Lyimo');
-    expect($page->getContent())->toMatch('/id="add-committee-'.$committee->id.'" data-committee-add="'.$committee->id.'"\s+hidden/');
-    expect($page->getContent())->toContain('add-committee-'.$committee->id.'-participant-'.$newGuest->id);
+        ->assertDontSee('add-committee-'.$committee->id.'-participant-'.$leader->id, false)
+        ->assertSee('add-committee-'.$committee->id.'-participant-'.$newGuest->id, false);
 
     $this->post(route('events.committees.guests.store', [$event, $committee]), [
         'guest_ids' => [$newGuest->id],
-    ])->assertRedirect(route('events.show', $event).'#committees');
+    ])->assertRedirect(route('events.committees.index', [
+        'event' => $event,
+        'edit' => $committee->getRouteKey(),
+    ]));
 
     $this->assertDatabaseHas('committee_guest', [
         'committee_id' => $committee->id,
@@ -442,11 +451,14 @@ test('a guest added later stays off an existing committee until the host adds th
         'guest_id' => $newGuest->id,
     ]);
 
-    $this->from(route('events.show', $event))
+    $this->from(route('events.committees.index', $event))
         ->post(route('events.committees.guests.store', [$event, $committee]), [
             'guest_ids' => [$otherGuest->id],
         ])
-        ->assertRedirect(route('events.show', $event))
+        ->assertRedirect(route('events.committees.index', [
+            'event' => $event,
+            'edit' => $committee->getRouteKey(),
+        ]))
         ->assertSessionHasErrors('participant_ids.0');
 
     $this->assertDatabaseMissing('committee_guest', [
@@ -461,7 +473,7 @@ test('committee members and the leader are chosen with checkboxes', function () 
     Guest::factory()->for($event)->create(['name' => 'Asha Mushi']);
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.committees.index', $event))
         ->assertOk()
         ->assertSee(__('Committee and participants'))
         ->assertSee('name="participant_ids[]"', false)
@@ -469,21 +481,38 @@ test('committee members and the leader are chosen with checkboxes', function () 
         ->assertSee('type="checkbox"', false);
 });
 
-test('saved event records start hidden behind a show button', function () {
+test('module create actions open from bootstrap modals on the list page', function () {
     $host = User::factory()->create();
     $event = Event::factory()->for($host)->create();
+    Guest::factory()->for($event)->create();
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.committees.index', $event))
         ->assertOk()
-        ->assertSee(__('Show committees'))
-        ->assertSee(__('Show pledges'))
-        ->assertSee(__('Show budget'))
-        ->assertSee(__('Show tasks'))
-        ->assertSee(__('Show vendors'))
-        ->assertSee('id="committee-list" hidden', false)
-        ->assertSee('id="pledge-list" hidden', false)
-        ->assertSee('id="budget-list" hidden', false)
-        ->assertSee('id="task-list" hidden', false)
-        ->assertSee('id="vendor-list" hidden', false);
+        ->assertSee('id="committee-main-modal"', false)
+        ->assertSee('data-bs-target="#committee-main-modal"', false);
+
+    $this->actingAs($host)
+        ->get(route('events.pledges.index', $event))
+        ->assertOk()
+        ->assertSee('id="pledge-add-modal"', false)
+        ->assertSee('data-bs-target="#pledge-add-modal"', false);
+
+    $this->actingAs($host)
+        ->get(route('events.budget.index', $event))
+        ->assertOk()
+        ->assertSee('id="budget-add-modal"', false)
+        ->assertSee('data-bs-target="#budget-add-modal"', false);
+
+    $this->actingAs($host)
+        ->get(route('events.tasks.index', $event))
+        ->assertOk()
+        ->assertSee('id="task-add-modal"', false)
+        ->assertSee('data-bs-target="#task-add-modal"', false);
+
+    $this->actingAs($host)
+        ->get(route('events.vendors.index', $event))
+        ->assertOk()
+        ->assertSee('id="vendor-add-modal"', false)
+        ->assertSee('data-bs-target="#vendor-add-modal"', false);
 });

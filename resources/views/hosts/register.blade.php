@@ -18,7 +18,7 @@
                             {{ __('Your trial has ended. Register as a host, then choose a subscription.') }}
                         </div>
                     @endif
-                    <form method="POST" action="{{ route('become-host.store') }}">
+                    <form method="POST" action="{{ route('become-host.store') }}" data-terms-form data-terms-alert="{{ __('Please read and accept the terms and conditions.') }}">
                         @csrf
                         <div class="row g-3">
                             <div class="col-md-6">
@@ -51,7 +51,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="password">{{ __('Password') }}</label>
-                                <x-password-input id="password" name="password" autocomplete="new-password" required />
+                                <x-password-input id="password" name="password" autocomplete="new-password" :strength="true" required />
                                 <p class="form-text mb-0">{{ __('Use more than 8 characters, with an uppercase letter, a number, and a symbol.') }}</p>
                                 @foreach ($errors->get('password') as $message)
                                     <div class="invalid-feedback d-block">{{ $message }}</div>
@@ -62,7 +62,26 @@
                                 <x-password-input id="password_confirmation" name="password_confirmation" autocomplete="new-password" required />
                             </div>
                         </div>
-                        <p class="form-text mt-3 mb-3">{{ __('Creating an account means you accept the') }} <a href="{{ route('terms') }}">{{ __('Terms and conditions') }}</a> {{ __('and') }} <a href="{{ route('privacy') }}">{{ __('Privacy policy') }}</a>.</p>
+                        <div class="form-check mt-3 mb-3">
+                            <input
+                                class="form-check-input @error('terms') is-invalid @enderror"
+                                type="checkbox"
+                                name="terms"
+                                id="terms"
+                                value="1"
+                                data-terms-accept
+                                @checked(old('terms'))
+                            >
+                            <label class="form-check-label" for="terms">
+                                {{ __('I have read and accept the') }}
+                                <a href="{{ route('terms') }}" target="_blank" rel="noopener">{{ __('Terms and conditions') }}</a>
+                                {{ __('and') }}
+                                <a href="{{ route('privacy') }}" target="_blank" rel="noopener">{{ __('Privacy policy') }}</a>.
+                            </label>
+                            @error('terms')
+                                <div class="invalid-feedback d-block">{{ $message }}</div>
+                            @enderror
+                        </div>
                         <button type="submit" class="btn btn-primary">{{ __('Register as a host') }}</button>
                     </form>
                 </div>
@@ -70,3 +89,25 @@
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        document.addEventListener('submit', function (event) {
+            const form = event.target.closest('[data-terms-form]');
+
+            if (! form) {
+                return;
+            }
+
+            const checkbox = form.querySelector('[data-terms-accept]');
+
+            if (! checkbox || checkbox.checked) {
+                return;
+            }
+
+            event.preventDefault();
+            window.emcaAlert({ icon: 'warning', text: form.dataset.termsAlert || '' });
+            checkbox.focus();
+        });
+    </script>
+@endpush

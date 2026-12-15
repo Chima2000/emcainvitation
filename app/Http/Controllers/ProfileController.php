@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Actions\ContinueHostRegistration;
 use App\Http\Controllers\Auth\SessionController;
+use App\Http\Requests\CustomizePasswordRequest;
 use App\Http\Requests\UpdateProfileRequest;
 use App\Models\User;
 use App\Support\ChosenInvitationTemplate;
-use App\Support\TanzaniaLocations;
+use App\Support\ChosenSubscriptionPlan;
+use App\Support\WorldLocations;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,14 +32,18 @@ class ProfileController extends Controller
         ]);
     }
 
-    public function update(UpdateProfileRequest $request, ContinueHostRegistration $continueHostRegistration, ChosenInvitationTemplate $chosenInvitationTemplate): RedirectResponse
-    {
+    public function update(
+        UpdateProfileRequest $request,
+        ContinueHostRegistration $continueHostRegistration,
+        ChosenInvitationTemplate $chosenInvitationTemplate,
+        ChosenSubscriptionPlan $chosenSubscriptionPlan,
+    ): RedirectResponse {
         $user = $request->user();
 
         abort_unless($user instanceof User, 403);
 
         $user->update([
-            ...TanzaniaLocations::normalize($request->validated()),
+            ...WorldLocations::normalize($request->validated()),
             'profile_completed_at' => now(),
         ]);
 
@@ -45,7 +51,8 @@ class ProfileController extends Controller
             return $continueHostRegistration->afterProfile($request);
         }
 
-        $next = $chosenInvitationTemplate->eventUrl($request);
+        $next = $chosenSubscriptionPlan->subscriptionUrl($request)
+            ?? $chosenInvitationTemplate->eventUrl($request);
 
         if ($next === null && $request->session()->pull(SessionController::OpenTemplatesAfterAuth)) {
             $next = route('template-library.index');
@@ -54,5 +61,21 @@ class ProfileController extends Controller
         return redirect()
             ->to($next ?? route('dashboard'))
             ->with('status', __('Your profile details have been saved.'));
+    }
+
+    public function updatePassword(CustomizePasswordRequest $request): RedirectResponse
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 403);
+
+        $user->forceFill([
+            'password' => $request->validated('password'),
+            'must_change_password' => false,
+        ])->save();
+
+        return redirect()
+            ->route('dashboard')
+            ->with('status', __('Your password is saved.'));
     }
 }

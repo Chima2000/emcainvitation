@@ -3,17 +3,50 @@
 namespace App\Http\Controllers;
 
 use App\Actions\DispatchGuestMessages;
+use App\Actions\RecordActivity;
 use App\Http\Controllers\Concerns\ManagesOwnedEvent;
 use App\MessageChannel;
 use App\MessagePurpose;
 use App\Models\Event;
+use App\Support\EventEntitlements;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class OutboundMessageController extends Controller
 {
     use ManagesOwnedEvent;
+
+    public function index(Request $request, Event $event, DispatchGuestMessages $dispatchGuestMessages): View
+    {
+        $this->ownedEvent($request, $event);
+        $this->requireEventModule($event, 'messages');
+
+        $event->loadMissing('package');
+        $event->setRelation(
+            'messages',
+            $event->messages()->with('guest')->latest()->limit(15)->get(),
+        );
+
+        return view('events.messages', [
+            'event' => $event,
+            'guestGroups' => $event->guestGroups()->with('guests:id,name')->get(),
+            'billing' => [
+                'balance' => $request->user()->wallet_balance,
+                'allowance' => collect(MessagePurpose::cases())
+                    ->mapWithKeys(fn (MessagePurpose $purpose): array => [$purpose->value => $event->packageAllowanceLeft($purpose)])
+                    ->all(),
+                'prices' => collect(MessagePurpose::cases())
+                    ->mapWithKeys(fn (MessagePurpose $purpose): array => [
+                        $purpose->value => collect(MessageChannel::cases())
+                            ->mapWithKeys(fn (MessageChannel $channel): array => [$channel->value => $dispatchGuestMessages->unitPrice($purpose, $channel)])
+                            ->all(),
+                    ])
+                    ->all(),
+            ],
+        ]);
+    }
 
     public function invitations(Request $request, Event $event, DispatchGuestMessages $dispatchGuestMessages): RedirectResponse
     {
@@ -38,9 +71,11 @@ class OutboundMessageController extends Controller
     public function preview(Request $request, Event $event, DispatchGuestMessages $dispatchGuestMessages): View
     {
         $this->ownedEvent($request, $event);
+        $this->requireEventModule($event, 'messages');
         $purpose = MessagePurpose::tryFrom((string) $request->input('purpose')) ?? MessagePurpose::Invitation;
 
         abort_if($purpose === MessagePurpose::Trial, 404);
+        EventEntitlements::for($event)->assertCanSend($purpose);
 
         $channel = MessageChannel::tryFrom((string) $request->input('channel')) ?? MessageChannel::Whatsapp;
         abort_unless($channel->isEventChannel(), 404);
@@ -66,6 +101,15 @@ class OutboundMessageController extends Controller
         MessagePurpose $purpose,
     ): RedirectResponse {
         $this->ownedEvent($request, $event);
+        $this->requireEventModule($event, 'messages');
+
+        try {
+            EventEntitlements::for($event)->assertCanSend($purpose);
+        } catch (ValidationException $exception) {
+            return redirect()
+                ->route('events.messages.index', $event)
+                ->with('error', $exception->errors()['messages'][0] ?? $exception->getMessage());
+        }
 
         $channel = MessageChannel::tryFrom((string) $request->input('channel')) ?? MessageChannel::Whatsapp;
         abort_unless($channel->isEventChannel(), 404);
@@ -92,9 +136,16 @@ class OutboundMessageController extends Controller
 
         $result = $dispatchGuestMessages->handle($event, $purpose, $channel, $audience, $groupId);
 
+        if ($result['prepared'] > 0) {
+            app(RecordActivity::class)->handle($request->user(), 'messages.sent', $event, [
+                'purpose' => $purpose->value,
+                'channel' => $channel->value,
+                'prepared' => $result['prepared'],
+            ], $event);
+        }
+
         $redirect = redirect()
-            ->route('events.show', $event)
-            ->withFragment('messages');
+            ->route('events.messages.index', $event);
 
         $unreachableNote = $result['unreachable'] > 0
             ? ' '.trans_choice(':count guest has no phone number and was skipped.|:count guests have no phone number and were skipped.', $result['unreachable'], [

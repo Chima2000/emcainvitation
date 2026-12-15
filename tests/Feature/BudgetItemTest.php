@@ -10,7 +10,7 @@ test('a saved budget line is announced only in the budget section', function () 
     $event = Event::factory()->for($host)->create();
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.budget.index', $event))
         ->followingRedirects()
         ->post(route('events.budget-items.store', $event), [
             'kind' => BudgetKind::Expense->value,
@@ -34,19 +34,19 @@ test('a host can edit and save a budget line', function () {
     ]);
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.budget.index', $event))
         ->assertOk()
         ->assertSee('data-emca-confirm="'.e(__('Remove this budget line?')).'"', false)
         ->assertSee(__('Save budget line'), false);
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.budget.index', $event))
         ->put(route('events.budget-items.update', [$event, $item]), [
             'kind' => BudgetKind::Income->value,
             'label' => 'Gifts',
             'amount' => 12000,
         ])
-        ->assertRedirect(route('events.show', $event).'#budget')
+        ->assertRedirect(route('events.budget.index', $event))
         ->assertSessionHas('budget_notice', __('Budget line updated.'))
         ->assertSessionMissing('status');
 
@@ -87,9 +87,9 @@ test('removing a budget line keeps the notice in the budget section', function (
     ]);
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.budget.index', $event))
         ->delete(route('events.budget-items.destroy', [$event, $item]))
-        ->assertRedirect(route('events.show', $event).'#budget')
+        ->assertRedirect(route('events.budget.index', $event))
         ->assertSessionHas('budget_notice', __('Budget line removed.'))
         ->assertSessionMissing('status');
 

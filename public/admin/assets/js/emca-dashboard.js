@@ -84,31 +84,34 @@
     const renderBar = (element, config, ui) => {
         const values = config.series.flatMap((series) => series.data);
         const prefix = config.prefix || '';
+        const compact = element.dataset.emcaStyle === 'compact';
+        const height = compact ? 180 : 320;
+        const mobileHeight = compact ? 140 : 240;
 
         const chart = new ApexCharts(element, {
             series: config.series,
             colors: colorsFor(config.series.length, ui),
-            chart: { type: 'bar', height: 320, fontFamily: ui.font, foreColor: ui.ink, toolbar: { show: false } },
-            plotOptions: { bar: { horizontal: false, columnWidth: '55%', borderRadius: 3 } },
+            chart: { type: 'bar', height, fontFamily: ui.font, foreColor: ui.ink, toolbar: { show: false } },
+            plotOptions: { bar: { horizontal: false, columnWidth: compact ? '45%' : '55%', borderRadius: 3 } },
             dataLabels: { enabled: false },
             stroke: { show: true, width: 2, colors: ['transparent'] },
             xaxis: {
                 categories: config.categories,
                 axisBorder: { color: ui.border },
                 axisTicks: { show: false },
-                labels: { style: { colors: ui.ink, fontSize: '13px' } },
+                labels: { style: { colors: ui.ink, fontSize: compact ? '12px' : '13px' } },
             },
             yaxis: {
                 min: 0,
                 max: niceMax(values),
-                tickAmount: 4,
-                labels: { formatter: formatCompact, style: { colors: ui.ink, fontSize: '13px' } },
+                tickAmount: compact ? 3 : 4,
+                labels: { formatter: formatCompact, style: { colors: ui.ink, fontSize: compact ? '12px' : '13px' } },
             },
             grid: { borderColor: ui.border, strokeDashArray: 5, xaxis: { lines: { show: false } }, yaxis: { lines: { show: true } } },
             fill: { opacity: 1 },
             tooltip: { theme: ui.isDark ? 'dark' : 'light', y: { formatter: (value) => `${prefix}${formatNumber(value)}` } },
             legend: {
-                show: true,
+                show: config.series.length > 1,
                 position: 'bottom',
                 horizontalAlign: 'center',
                 markers: { size: 5, shape: 'circle' },
@@ -118,7 +121,7 @@
             responsive: [{
                 breakpoint: 768,
                 options: {
-                    chart: { height: 240 },
+                    chart: { height: mobileHeight },
                     xaxis: { labels: { style: { fontSize: '11px' } } },
                     yaxis: { labels: { style: { fontSize: '11px' } } },
                     legend: { fontSize: '11px' },

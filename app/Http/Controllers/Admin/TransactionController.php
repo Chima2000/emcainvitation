@@ -26,7 +26,7 @@ class TransactionController extends Controller
 
         return view('admin.transactions.index', [
             'transactions' => (clone $filtered)
-                ->with(['user:id,name', 'event:id,title', 'recorder:id,name'])
+                ->with(['user:id,public_id,name', 'event:id,public_id,title', 'recorder:id,name'])
                 ->latest()
                 ->paginate(25)
                 ->withQueryString(),

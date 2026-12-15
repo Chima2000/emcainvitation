@@ -23,7 +23,7 @@ class PackageController extends Controller
                 ->where('event_date', '>=', now()->startOfDay())
                 ->orderBy('event_date')
                 ->get(),
-            'selectedEventId' => $request->integer('event') ?: null,
+            'selectedEventId' => trim((string) $request->query('event', '')) ?: null,
             'balance' => $request->user()->wallet_balance,
             'rates' => $rates,
             'items' => ServiceItem::cases(),

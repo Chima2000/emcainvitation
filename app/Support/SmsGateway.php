@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Exceptions\SmsNotSent;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -61,6 +62,7 @@ class SmsGateway
         try {
             $response = Http::timeout(self::TimeoutSeconds)
                 ->connectTimeout(self::ConnectTimeoutSeconds)
+                ->acceptJson()
                 ->withOptions([
                     'allow_redirects' => true,
                     'verify' => SystemSettings::smsVerifiesSsl(),
@@ -77,6 +79,8 @@ class SmsGateway
         }
 
         if ($response->successful()) {
+            $this->rejectIfGatewayDeclined($response);
+
             return;
         }
 
@@ -87,6 +91,46 @@ class SmsGateway
         }
 
         throw SmsNotSent::permanently($reason);
+    }
+
+    /**
+     * NextSMS answers 200 even when a number is refused. PENDING, ACCEPTED, and DELIVERED mean the text was taken.
+     */
+    private function rejectIfGatewayDeclined(Response $response): void
+    {
+        $payload = $response->json();
+
+        if (! is_array($payload)) {
+            return;
+        }
+
+        if (($payload['success'] ?? null) === false) {
+            $error = is_string($payload['error'] ?? null) ? $payload['error'] : 'rejected';
+
+            throw SmsNotSent::permanently('The SMS gateway rejected the message: '.$error);
+        }
+
+        $messages = $payload['messages'] ?? null;
+
+        if (! is_array($messages)) {
+            return;
+        }
+
+        foreach ($messages as $message) {
+            if (! is_array($message)) {
+                continue;
+            }
+
+            $group = (string) ($message['status']['groupName'] ?? '');
+
+            if (in_array($group, ['PENDING', 'ACCEPTED', 'DELIVERED'], true)) {
+                continue;
+            }
+
+            $name = (string) ($message['status']['name'] ?? '');
+
+            throw SmsNotSent::permanently('The SMS gateway rejected the message: '.($name !== '' ? $name : ($group !== '' ? $group : 'rejected')));
+        }
     }
 
     private function recipient(string $phone): string

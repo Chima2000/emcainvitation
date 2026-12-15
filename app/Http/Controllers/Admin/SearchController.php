@@ -28,7 +28,7 @@ class SearchController extends Controller
                 : collect(),
             'events' => $hasTerm
                 ? Event::query()
-                    ->with('user:id,name')
+                    ->with('user:id,public_id,name')
                     ->where(fn ($query) => $query->where('title', 'like', $like)->orWhere('venue', 'like', $like)->orWhere('host_name', 'like', $like))
                     ->latest('event_date')
                     ->limit(10)
@@ -36,7 +36,7 @@ class SearchController extends Controller
                 : collect(),
             'topUps' => $hasTerm
                 ? TopUpRequest::query()
-                    ->with('user:id,name')
+                    ->with('user:id,public_id,name')
                     ->where(fn ($query) => $query->where('reference', 'like', $like)->orWhere('payer_phone', 'like', $like))
                     ->latest()
                     ->limit(10)

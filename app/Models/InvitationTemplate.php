@@ -5,14 +5,18 @@ namespace App\Models;
 use App\CardFont;
 use App\CardLayout;
 use App\Casts\EventCategorySlug;
+use App\Models\Concerns\HasPublicId;
+use App\Support\CardTextSlots;
 use Database\Factories\InvitationTemplateFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
+    'user_id',
     'name',
     'category',
     'price',
@@ -23,7 +27,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'font',
     'layout',
     'background_path',
+    'canva_design_id',
     'portrait',
+    'text_slots',
     'default_headline',
     'default_message',
     'motif',
@@ -33,6 +39,8 @@ class InvitationTemplate extends Model
 {
     /** @use HasFactory<InvitationTemplateFactory> */
     use HasFactory;
+
+    use HasPublicId;
 
     /**
      * @var array<string, mixed>
@@ -54,7 +62,16 @@ class InvitationTemplate extends Model
             'font' => CardFont::class,
             'layout' => CardLayout::class,
             'portrait' => 'array',
+            'text_slots' => 'array',
         ];
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     /**
@@ -65,9 +82,37 @@ class InvitationTemplate extends Model
         return $this->hasMany(Event::class);
     }
 
+    public function isHostCard(): bool
+    {
+        return $this->user_id !== null;
+    }
+
     public function shownHeadline(): ?string
     {
         return filled($this->default_headline) ? __($this->default_headline) : null;
+    }
+
+    /**
+     * Shared catalog cards (not a host's private Canva saves).
+     *
+     * @param  Builder<InvitationTemplate>  $query
+     */
+    public function scopeCatalog(Builder $query): void
+    {
+        $query->whereNull('user_id');
+    }
+
+    /**
+     * Catalog cards plus this host's own saved Canva cards.
+     *
+     * @param  Builder<InvitationTemplate>  $query
+     */
+    public function scopeVisibleToHost(Builder $query, User $user): void
+    {
+        $query->where(function (Builder $query) use ($user): void {
+            $query->whereNull('user_id')
+                ->orWhere('user_id', $user->id);
+        });
     }
 
     public function shownMessage(): ?string
@@ -76,7 +121,7 @@ class InvitationTemplate extends Model
     }
 
     /**
-     * @return array{kicker: string, paper: string, ink: string, accent: string, fontFamily: string, layout: string, backgroundUrl: ?string, portraitUrl: ?string, portraitSlot: ?array, scene: ?string, headline: ?string, message: ?string}
+     * @return array{kicker: string, paper: string, ink: string, accent: string, fontFamily: string, layout: string, backgroundUrl: ?string, portraitUrl: ?string, portraitSlot: ?array, scene: ?string, textSlots: ?array, headline: ?string, message: ?string}
      */
     public function previewPayload(): array
     {
@@ -91,9 +136,18 @@ class InvitationTemplate extends Model
             'portraitUrl' => $this->portraitUrl(),
             'portraitSlot' => $this->portraitSlot(),
             'scene' => $this->scene(),
+            'textSlots' => $this->textSlots(),
             'headline' => $this->shownHeadline(),
             'message' => $this->shownMessage(),
         ];
+    }
+
+    /**
+     * @return array<string, array{top: float, left: float, width: float, align: string}>|null
+     */
+    public function textSlots(): ?array
+    {
+        return CardTextSlots::normalize(is_array($this->text_slots) ? $this->text_slots : null);
     }
 
     public function backgroundUrl(): ?string
@@ -207,17 +261,22 @@ class InvitationTemplate extends Model
     }
 
     /**
-     * Poster artwork is named scene-{name}.jpg. The card wording stays in the live fields.
+     * Poster artwork is named scene-{name}.jpg. Canva host cards use the shared canva scene.
+     * The card wording stays in the live fields.
      */
     public function scene(): ?string
     {
         $file = basename((string) $this->background_path);
 
-        if (preg_match('/^scene-([a-z0-9]+)\.jpg$/', $file, $matches) !== 1) {
-            return null;
+        if (preg_match('/^scene-([a-z0-9]+)\.jpg$/', $file, $matches) === 1) {
+            return $matches[1];
         }
 
-        return $matches[1];
+        if (filled($this->canva_design_id) || $this->isHostCard()) {
+            return 'canva';
+        }
+
+        return null;
     }
 
     public static function imageUrl(?string $path): ?string
@@ -241,6 +300,8 @@ class InvitationTemplate extends Model
      */
     public function design(): array
     {
+        $scene = $this->scene();
+
         return [
             'paper' => $this->paper,
             'ink' => $this->ink,
@@ -250,7 +311,9 @@ class InvitationTemplate extends Model
             'background_url' => $this->backgroundUrl(),
             'portrait_url' => $this->portraitUrl(),
             'portrait_slot' => $this->portraitSlot(),
-            'scene' => $this->scene(),
+            'scene' => $scene,
+            // Match the design editors: free-place text unless a poster scene owns the layout.
+            'text_slots' => self::placedTextSlots($this->textSlots(), $scene),
         ];
     }
 
@@ -271,25 +334,76 @@ class InvitationTemplate extends Model
             'portrait_url' => null,
             'portrait_slot' => null,
             'scene' => null,
+            'text_slots' => CardTextSlots::defaults(),
         ];
     }
 
     /**
-     * @param  Builder<InvitationTemplate>  $query
+     * @param  array<string, array{top: float, left: float, width: float, align: string}>|null  $slots
+     * @return array<string, array{top: float, left: float, width: float, align: string}>|null
      */
+    public static function placedTextSlots(?array $slots, ?string $scene): ?array
+    {
+        if ($slots !== null || $scene === null || $scene === 'canva') {
+            return CardTextSlots::forEditor($slots);
+        }
+
+        return null;
+    }
+
     /**
-     * Photo cards lead the gallery. The rest stay in name order.
+     * Public gallery “All”: round-robin across categories so the grid mixes occasions
+     * (Christmas, birthday, Easter, gala…) instead of stacking one season.
+     * Within each category, scene art leads and Signature / lead / ring stationery trails.
      *
      * @param  Builder<InvitationTemplate>  $query
      */
     public function scopeOrderedForGallery(Builder $query): void
     {
-        $table = $query->getModel()->getTable();
-
-        $query->orderByRaw(
-            '(select count(*) from '.$table.' as shared_artwork where shared_artwork.background_path = '.$table.'.background_path)'
-        )
-            ->orderByRaw("case when background_path like '%/scene-%' then 0 when portrait is null then 2 else 1 end")
+        $query
+            ->orderByRaw("row_number() over (
+                partition by category
+                order by
+                    case
+                        when background_path like '%/lead-%' or name like '%Signature%' then 2
+                        when background_path like '%/scene-%' then 0
+                        else 1
+                    end,
+                    name,
+                    id
+            )")
+            ->orderByRaw("case category
+                when 'christmas' then 0
+                when 'birthday' then 1
+                when 'easter' then 2
+                when 'gala_dinner' then 3
+                when 'holiday' then 4
+                when 'graduation' then 5
+                when 'thanksgiving' then 6
+                when 'baby_shower' then 7
+                when 'halloween' then 8
+                when 'anniversary' then 9
+                when 'eid' then 10
+                when 'picnic' then 11
+                when 'ramadan' then 12
+                when 'sweet_sixteen' then 13
+                when 'valentines' then 14
+                when 'housewarming' then 15
+                when 'brunch' then 16
+                when 'gender_reveal' then 17
+                when 'corporate' then 18
+                when 'sports' then 19
+                when 'wedding' then 80
+                when 'muslim_wedding' then 81
+                when 'sendoff' then 82
+                when 'kitchen_party' then 83
+                when 'bridal_shower' then 84
+                when 'bridesmaid' then 85
+                when 'groomsman' then 86
+                when 'rehearsal_dinner' then 87
+                when 'save_the_date' then 88
+                else 40
+            end")
             ->orderBy('name');
     }
 

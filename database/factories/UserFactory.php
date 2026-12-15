@@ -48,6 +48,14 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function lead(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'role' => UserRole::Lead,
+            'subscription_ends_at' => null,
+        ]);
+    }
+
     public function withoutSubscription(): static
     {
         return $this->state(fn (array $attributes): array => [

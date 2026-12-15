@@ -12,6 +12,13 @@
     <a href="{{ route('admin.event-categories.index') }}" class="btn btn-light waves-effect">
         <i class="fi fi-rr-apps me-1"></i> {{ __('Manage categories') }}
     </a>
+    <a href="{{ route('admin.canva') }}" class="btn btn-light waves-effect" data-emca-canva-open>
+        <i class="fi fi-rr-palette me-1"></i> {{ __('1. Open Canva') }}
+    </a>
+    <form method="POST" action="{{ route('admin.canva.import') }}" class="d-inline">
+        @csrf
+        <button type="submit" class="btn btn-light waves-effect">{{ __('2. Bring back from Canva') }}</button>
+    </form>
     <button type="button" class="btn btn-primary waves-effect waves-light" data-bs-toggle="modal" data-bs-target="#templateModal"
         data-emca-action="{{ route('admin.templates.store') }}"
         data-emca-fill="{{ json_encode(['_method' => 'POST', 'modal_title' => __('New card template'), 'name' => '', 'category' => $defaultCategory, 'price' => 0, 'host_only' => false, 'paper' => '#faf7f7', 'ink' => '#16171a', 'accent' => '#940000', 'font' => 'playfair', 'layout' => 'classic', 'default_headline' => '', 'default_message' => '', 'remove_background' => false, 'motif' => '', 'description' => '']) }}">
@@ -20,6 +27,12 @@
 @endsection
 
 @section('content')
+    @if (\Illuminate\Support\Facades\Cache::has('canva.pending_template.'.auth()->id()))
+        <div class="alert alert-success d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
+            <span>{{ __('Your Canva artwork is ready to review.') }}</span>
+            <a href="{{ route('admin.templates.canva.create') }}" class="btn btn-sm btn-primary">{{ __('Review and save') }}</a>
+        </div>
+    @endif
     <div class="card">
         <div class="card-header">
             @php
@@ -55,18 +68,23 @@
 
     <div class="row" id="template-cards">
         @forelse ($templates as $template)
+            @php
+                $face = $template->galleryFace();
+            @endphp
             <div class="col-xxl-3 col-lg-4 col-sm-6">
                 <div class="card h-100">
                     <div class="p-3 pb-0">
                         <x-invitation-card
                             compact
+                            class="jp-card--sample"
                             :design="$template->design()"
                             :kicker="trim(collect([$template->category?->menu_group->label(), $template->category?->label()])->filter()->implode(' · '))"
-                            :title="$template->name"
-                            :hosts="__('Host names')"
+                            :title="$face['title'] ?? $template->name"
+                            :hosts="$face['hosts'] ?? __('Host names')"
+                            :guest-name="$face['guest'] ?? null"
                             :headline="$template->shownHeadline()"
-                            :when="__('Saturday, 12 December')"
-                            :venue="$template->motif"
+                            :when="$face['when'] ?? __('Saturday, 12 December')"
+                            :venue="$face['venue'] ?? $template->motif"
                         />
                     </div>
                     <div class="card-body d-flex flex-column">
@@ -77,18 +95,28 @@
                                     @endforeach
                                     <small class="text-body ms-1">{{ $template->font->label() }} · {{ $template->layout->label() }}</small>
                                 </div>
-                            @if ($template->host_only)
-                                <span class="badge bg-light text-dark">{{ __('For hosts') }}</span>
-                            @endif
+                            <div class="d-flex flex-wrap gap-1 justify-content-end">
+                                @if ($template->isHostCard())
+                                    <span class="badge bg-success-subtle text-success">{{ __('From a host') }}</span>
+                                @endif
+                                @if ($template->host_only)
+                                    <span class="badge bg-light text-dark">{{ __('For hosts') }}</span>
+                                @endif
+                            </div>
                         </div>
+                        <h2 class="h6 mb-1">{{ $template->name }}</h2>
                         <p class="text-body text-sm mb-3">{{ \Illuminate\Support\Str::limit($template->description, 110) }}</p>
                         <div class="mt-auto">
                             <small class="d-block text-body mb-2">{{ trans_choice(':count event uses it|:count events use it', $template->events_count) }}</small>
+                            @if ($template->isHostCard())
+                                <small class="d-block text-body mb-2">{{ __('Sample preview only. Edit to publish into the shared catalog for every host.') }}</small>
+                            @endif
                             <div class="d-flex gap-2">
+                                <a href="{{ route('admin.canva', ['template' => $template->id]) }}" class="btn btn-sm btn-light" data-emca-canva-open>{{ __('Open Canva') }}</a>
                                 <button type="button" class="btn btn-sm btn-light flex-fill" data-bs-toggle="modal" data-bs-target="#templateModal"
                                     data-emca-action="{{ route('admin.templates.update', $template) }}"
                                     data-emca-fill="{{ json_encode(['_method' => 'PUT', 'modal_title' => __('Edit :name', ['name' => $template->name]), 'name' => $template->name, 'category' => $template->category?->slug, 'price' => $template->price, 'host_only' => $template->host_only, 'paper' => $template->paper, 'ink' => $template->ink, 'accent' => $template->accent, 'font' => $template->font->value, 'layout' => $template->layout->value, 'default_headline' => $template->default_headline, 'default_message' => $template->default_message, 'remove_background' => false, 'motif' => $template->motif, 'description' => $template->description]) }}">
-                                    <i class="fi fi-rr-edit me-1"></i> {{ __('Edit') }}
+                                    <i class="fi fi-rr-edit me-1"></i> {{ $template->isHostCard() ? __('Edit & publish') : __('Edit') }}
                                 </button>
                                 <form method="POST" action="{{ route('admin.templates.destroy', $template) }}" data-emca-confirm="{{ __('Delete :name? Events that use it switch to the default design.', ['name' => $template->name]) }}">
                                     @csrf
@@ -127,14 +155,8 @@
                         <input type="hidden" name="_method" value="{{ old('_method', 'POST') }}">
                         <input type="hidden" name="_form_action" value="{{ $templateAction }}">
                         <input type="hidden" name="modal_title" value="{{ old('modal_title', __('New card template')) }}">
-                        <div class="border rounded p-3 mb-4">
-                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                                <div>
-                                    <h3 class="h6 mb-1">{{ __('Design in Canva') }}</h3>
-                                    <small class="text-body">{{ __('You will be able to design this card in Canva and bring it back here. That connection is not open yet.') }}</small>
-                                </div>
-                                <button type="button" class="btn btn-light" disabled>{{ __('Open Canva') }}</button>
-                            </div>
+                        <div class="alert alert-light border mb-4" role="status">
+                            {{ __('For Canva artwork use 1. Open Canva, then 2. Bring back from Canva on this page. You will review the picture on its own page before saving.') }}
                         </div>
                         <div class="row g-3">
                             <div class="col-12">

@@ -44,4 +44,37 @@ return [
         ],
     ],
 
+    'turnstile' => [
+        'site_key' => env('CLOUDFLARE_TURNSTILE_SITE_KEY'),
+        'secret_key' => env('CLOUDFLARE_TURNSTILE_SECRET_KEY'),
+    ],
+
+    /*
+    | WATI WhatsApp API credentials for later outbound messaging.
+    | Delivery still uses wa.me click-to-chat until a sender is wired up.
+    | Host examples: https://live-mt-server.wati.io (Global), https://eu-api.wati.io (EU)
+    */
+    'wati' => [
+        'token' => env('WATI_API_TOKEN'),
+        // Host only, no /api suffix. Paths are appended by the client.
+        'api_host' => rtrim((string) env('WATI_API_HOST', 'https://live-mt-server.wati.io'), '/'),
+    ],
+
+    'canva' => [
+        'client_id' => env('CANVA_CLIENT_ID'),
+        'client_secret' => env('CANVA_CLIENT_SECRET'),
+        'redirect_uri' => env(
+            'CANVA_REDIRECT_URI',
+            env('APP_ENV') === 'local'
+                ? 'http://127.0.0.1:'.env('CANVA_LOCAL_PORT', '3001').'/auth/canva/callback'
+                : rtrim((string) env('APP_URL', ''), '/').'/auth/canva/callback'
+        ),
+        'local_port' => (int) env('CANVA_LOCAL_PORT', 3001),
+        // Set false until Return navigation + Return URL are configured in the Canva portal.
+        'return_navigation' => (bool) env('CANVA_RETURN_NAVIGATION', false),
+        'scopes' => env('CANVA_SCOPES', 'design:content:write design:content:read design:meta:read asset:write'),
+        'design_width' => (int) env('CANVA_DESIGN_WIDTH', 1080),
+        'design_height' => (int) env('CANVA_DESIGN_HEIGHT', 1520),
+    ],
+
 ];

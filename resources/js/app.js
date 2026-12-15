@@ -1,4 +1,9 @@
 import jsQR from 'jsqr';
+import './emca-swal';
+import { bindCardSlotInteractions } from './card-slots';
+import { setupLivePreviews } from './live-card-preview';
+
+window.emcaBindCardSlotInteractions = bindCardSlotInteractions;
 
 const setupEventCreationForms = () => {
     document.querySelectorAll('form[data-event-form]').forEach((form) => {
@@ -8,7 +13,7 @@ const setupEventCreationForms = () => {
 
         form.dataset.eventFormReady = '1';
 
-        const organizationToggle = form.querySelector('[data-organization-host-toggle]');
+        const organizationToggle = form.querySelector('input[data-organization-host-toggle]');
         const organizationPanel = form.querySelector('[data-organization-host-panel]');
         const organizationInput = organizationPanel?.querySelector('[name="organization_name"]');
         const colorList = form.querySelector('[data-dress-code-color-list]');
@@ -20,6 +25,14 @@ const setupEventCreationForms = () => {
         const templateMenu = form.querySelector('[data-template-results]');
         const templateToggle = form.querySelector('[data-template-menu-toggle]');
         const templateEmpty = form.querySelector('[data-template-select-empty]');
+        const slotsInput = form.querySelector('[data-create-slots]');
+        const slotKey = form.querySelector('[data-create-slot-key]');
+        const slotTop = form.querySelector('[data-create-slot-top]');
+        const slotLeft = form.querySelector('[data-create-slot-left]');
+        const slotWidth = form.querySelector('[data-create-slot-width]');
+        const slotHeight = form.querySelector('[data-create-slot-height]');
+        const slotAlign = form.querySelector('[data-create-slot-align]');
+        const canPlace = Boolean(slotsInput && previewCard);
         let templateMenuOpen = false;
         let templateQuery = '';
         const selectedTemplateId = () => form.querySelector('[name="invitation_template_id"]:checked')?.value
@@ -27,9 +40,99 @@ const setupEventCreationForms = () => {
             || '';
         const previewTemplates = form.dataset.previewTemplates ? JSON.parse(form.dataset.previewTemplates) : {};
         const previewDefault = form.dataset.previewDefault ? JSON.parse(form.dataset.previewDefault) : {};
+        const slotDefaults = form.dataset.previewSlotDefaults ? JSON.parse(form.dataset.previewSlotDefaults) : {};
         let nextColorIndex = colorList?.querySelectorAll('[data-dress-code-color-row]').length || 0;
+        let slots = (() => {
+            if (!slotsInput) {
+                return { ...slotDefaults };
+            }
 
-        const readValue = (name) => form.querySelector(`[name="${name}"]`)?.value.trim() || '';
+            try {
+                return { ...slotDefaults, ...JSON.parse(slotsInput.value || '{}') };
+            } catch (error) {
+                return { ...slotDefaults };
+            }
+        })();
+        let activeSlotKey = slotKey?.value || 'headline';
+        let lastTemplateId = selectedTemplateId();
+        let slotBindings = null;
+        const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+        const round = (value) => Math.round(value * 2) / 2;
+
+        const readValue = (name) => {
+            const field = form.querySelector(`[name="${name}"]`);
+
+            return field && !field.disabled ? field.value.trim() : '';
+        };
+        const categoryWording = form.dataset.categoryWording ? JSON.parse(form.dataset.categoryWording) : {};
+        const placeholderCopy = {
+            title: form.dataset.previewPlaceholderTitle || 'Event title',
+            when: form.dataset.previewPlaceholderWhen || 'Your date and time',
+            venue: form.dataset.previewPlaceholderVenue || 'Your venue',
+            guest: form.dataset.previewPlaceholderGuest || "A guest's name",
+            hosts: form.dataset.previewPlaceholderHosts || 'Your names here',
+            // Lines the host writes: the category example shows faded until they type their own words.
+            kicker: form.dataset.previewPlaceholderKicker || '',
+            invite_line: '',
+            guest_title_line: '',
+            message: '',
+            headline: '',
+            closing_line: '',
+            contact_line: '',
+            dress_code: form.dataset.previewPlaceholderDress || '',
+        };
+        const wordingInputMap = {
+            title: 'title',
+            kicker: 'kicker',
+            hosts_line: 'hosts_line',
+            headline: 'headline',
+            invite_line: 'invite_line',
+            guest_title_line: 'guest_title_line',
+            message: 'message',
+            closing_line: 'closing_line',
+            contact_line: 'contact_line',
+            venue: 'venue',
+            dress_code: 'dress_code',
+        };
+        const resolvePreviewHosts = () => {
+            const typed = readValue('hosts_line');
+
+            if (typed || form.querySelector('[name="show_hosted_by"]')?.checked) {
+                return typed;
+            }
+
+            // Same as the saved card: without a "who is inviting" line or a Hosted by credit, the host is printed here.
+            const organizer = organizationToggle?.checked ? readValue('organization_name') : readValue('host_name');
+
+            return [organizer, readValue('partner_name')].filter(Boolean).join(' & ');
+        };
+        const applyCategoryWording = () => {
+            const slug = form.querySelector('[name="type"]')?.value;
+            const wording = slug ? categoryWording[slug] : null;
+
+            if (!wording) {
+                return;
+            }
+
+            Object.entries(wordingInputMap).forEach(([inputName, key]) => {
+                const input = form.querySelector(`[name="${inputName}"]`);
+
+                if (input && wording[key]) {
+                    input.placeholder = wording[key];
+                }
+            });
+
+            placeholderCopy.title = wording.title || placeholderCopy.title;
+            placeholderCopy.venue = wording.venue || placeholderCopy.venue;
+            placeholderCopy.kicker = wording.kicker || placeholderCopy.kicker;
+            placeholderCopy.dress_code = wording.dress_code || placeholderCopy.dress_code;
+            placeholderCopy.hosts = wording.hosts_line || placeholderCopy.hosts;
+
+            ['invite_line', 'guest_title_line', 'message', 'headline', 'closing_line', 'contact_line'].forEach((key) => {
+                placeholderCopy[key] = wording[key] || '';
+            });
+        };
+        const usesPlaceholders = previewCard?.dataset.previewPlaceholders === '1';
         const setCardText = (name, value, hideWhenEmpty = false) => {
             const field = previewCard?.querySelector(`[data-card-field="${name}"]`);
 
@@ -37,11 +140,134 @@ const setupEventCreationForms = () => {
                 return;
             }
 
+            const empty = value === '';
+
+            if (usesPlaceholders && empty && placeholderCopy[name]) {
+                field.textContent = placeholderCopy[name];
+                field.classList.add('jp-card__is-placeholder');
+                field.hidden = false;
+
+                return;
+            }
+
+            field.classList.remove('jp-card__is-placeholder');
             field.textContent = value;
 
             if (hideWhenEmpty) {
-                field.hidden = value === '';
+                field.hidden = empty;
             }
+        };
+        const writeSlots = () => {
+            if (slotsInput) {
+                slotsInput.value = JSON.stringify(slots);
+            }
+        };
+        const applySlotStyles = () => {
+            if (!previewCard) {
+                return;
+            }
+
+            const placedSlots = canPlace
+                ? slots
+                : (previewTemplates[selectedTemplateId()]?.textSlots || null);
+            const placed = Boolean(placedSlots && Object.keys(placedSlots).length);
+
+            previewCard.classList.toggle('jp-card--placed', placed);
+            previewCard.classList.toggle('is-editing', canPlace && placed);
+
+            if (!placed) {
+                return;
+            }
+
+            previewCard.querySelectorAll('[data-card-slot]').forEach((node) => {
+                const key = node.dataset.cardSlot;
+                const slot = placedSlots[key];
+
+                node.classList.toggle('is-active', canPlace && key === activeSlotKey);
+
+                if (!slot) {
+                    return;
+                }
+
+                node.style.top = `${slot.top}%`;
+                node.style.left = `${slot.left}%`;
+                node.style.width = `${slot.width}%`;
+                node.style.textAlign = slot.align;
+
+                if (typeof slot.height === 'number') {
+                    node.style.height = `${slot.height}%`;
+                } else {
+                    node.style.removeProperty('height');
+                }
+            });
+
+            if (canPlace) {
+                slotBindings?.paintHandles();
+            }
+        };
+        const syncSlotTools = () => {
+            const slot = slots[activeSlotKey] || slotDefaults[activeSlotKey];
+
+            if (!slot) {
+                return;
+            }
+
+            if (slotKey) {
+                slotKey.value = activeSlotKey;
+            }
+
+            if (slotTop) {
+                slotTop.value = slot.top;
+            }
+
+            if (slotLeft) {
+                slotLeft.value = slot.left;
+            }
+
+            if (slotWidth) {
+                slotWidth.value = slot.width;
+            }
+
+            if (slotHeight) {
+                slotHeight.value = typeof slot.height === 'number' ? slot.height : '';
+            }
+
+            if (slotAlign) {
+                slotAlign.value = slot.align;
+            }
+        };
+        const selectSlot = (key) => {
+            if (!slots[key]) {
+                return;
+            }
+
+            activeSlotKey = key;
+            syncSlotTools();
+            applySlotStyles();
+        };
+        const updateActiveSlot = (patch) => {
+            const next = {
+                ...slots[activeSlotKey],
+                ...patch,
+            };
+
+            if (Object.prototype.hasOwnProperty.call(patch, 'height') && (patch.height === null || patch.height === '')) {
+                delete next.height;
+            }
+
+            slots[activeSlotKey] = next;
+            writeSlots();
+            syncSlotTools();
+            applySlotStyles();
+        };
+        const loadSlotsForTemplate = (templateId) => {
+            if (!canPlace) {
+                return;
+            }
+
+            slots = { ...slotDefaults, ...(previewTemplates[templateId]?.textSlots || {}) };
+            writeSlots();
+            syncSlotTools();
         };
         const updatePreview = () => {
             if (!previewCard) {
@@ -51,6 +277,12 @@ const setupEventCreationForms = () => {
             const selectedType = form.querySelector('[name="type"]');
             const selectedTypeLabel = selectedType?.selectedOptions[0]?.textContent.trim() || '';
             const templateId = selectedTemplateId();
+
+            if (canPlace && templateId !== lastTemplateId) {
+                lastTemplateId = templateId;
+                loadSlotsForTemplate(templateId);
+            }
+
             const design = templateId
                 ? previewTemplates[templateId]
                 : { ...previewDefault, kicker: selectedTypeLabel, headline: null, message: null };
@@ -72,7 +304,9 @@ const setupEventCreationForms = () => {
                 previewCard.classList.toggle('jp-card--has-photo', showPhoto);
                 [...previewCard.classList].filter((name) => name === 'jp-card--scene' || name.startsWith('jp-card--scene-')).forEach((name) => previewCard.classList.remove(name));
 
-                if (design.scene) {
+                const placing = canPlace || Boolean(design.textSlots && Object.keys(design.textSlots).length);
+
+                if (design.scene && !placing) {
                     previewCard.classList.add('jp-card--scene', `jp-card--scene-${design.scene}`);
                 }
 
@@ -102,9 +336,8 @@ const setupEventCreationForms = () => {
                 }
             }
 
-            const usesOrganizationName = Boolean(organizationToggle?.checked);
-            const host = usesOrganizationName ? readValue('organization_name') : readValue('host_name');
-            const partner = readValue('partner_name');
+            applySlotStyles();
+
             const dateValue = readValue('event_date');
             const eventDate = dateValue ? new Date(dateValue) : null;
             const formattedDate = eventDate && !Number.isNaN(eventDate.getTime())
@@ -117,7 +350,7 @@ const setupEventCreationForms = () => {
                     minute: '2-digit',
                 }).format(eventDate)
                 : '';
-            const headline = readValue('headline') || design?.headline || form.dataset.previewInviteHeadline;
+            const headline = readValue('headline') || design?.headline || '';
             const message = readValue('message') || design?.message || '';
             const dressCode = readValue('dress_code');
             const weddingLine = (name, pattern) => {
@@ -126,12 +359,38 @@ const setupEventCreationForms = () => {
                 return value && pattern ? pattern.replace('__VALUE__', value) : '';
             };
 
-            setCardText('kicker', design?.kicker || selectedTypeLabel);
+            setCardText('kicker', readValue('kicker'), true);
             setCardText('title', readValue('title'), true);
-            setCardText('hosts', `${host}${partner ? ` & ${partner}` : ''}`);
-            setCardText('headline', headline);
+
+            const titleField = previewCard?.querySelector('[data-card-field="title"]');
+
+            if (titleField && (! previewCard.classList.contains('jp-card--scene') || previewCard.classList.contains('jp-card--placed'))) {
+                titleField.hidden = true;
+            }
+            setCardText('hosts', resolvePreviewHosts(), true);
+            setCardText('invite_line', readValue('invite_line'), true);
+            setCardText('guest_title_line', readValue('guest_title_line'), true);
+            setCardText('headline', headline, true);
             setCardText('when', formattedDate, true);
             setCardText('venue', readValue('venue'), true);
+            setCardText('message', message, true);
+            setCardText('closing_line', readValue('closing_line'), true);
+            setCardText('contact_line', readValue('contact_line'), true);
+
+            const hostedByField = previewCard.querySelector('[data-card-field="hosted_by"]');
+
+            if (hostedByField) {
+                const hostedByOn = Boolean(form.querySelector('[name="show_hosted_by"]')?.checked);
+                const organizer = organizationToggle?.checked ? readValue('organization_name') : readValue('host_name');
+                const hostedNames = [organizer, readValue('partner_name')].filter(Boolean).join(' & ');
+                const alreadyPrinted = hostedNames.toLowerCase() === resolvePreviewHosts().toLowerCase();
+                const showHostedBy = hostedByOn && hostedNames !== '' && ! alreadyPrinted;
+
+                hostedByField.textContent = showHostedBy
+                    ? (form.dataset.previewHostedBy || 'Hosted by __VALUE__').replace('__VALUE__', hostedNames)
+                    : '';
+                hostedByField.hidden = ! showHostedBy;
+            }
 
             const linesHost = previewCard.querySelector('[data-card-lines]');
 
@@ -140,19 +399,20 @@ const setupEventCreationForms = () => {
                 const lines = [];
 
                 if (type === 'wedding') {
+                    // Skip names the card already prints in the hosts, headline or title lines.
+                    const printed = [resolvePreviewHosts(), readValue('headline'), readValue('guest_title_line')]
+                        .join(' ')
+                        .toLowerCase();
+                    const unprinted = (value) => value && ! printed.includes(value.toLowerCase());
                     const couple = [readValue('bride_name'), readValue('groom_name')].filter(Boolean).join(' & ');
 
-                    if (couple) {
+                    if (unprinted(couple)) {
                         lines.push(couple);
                     }
 
                     [
-                        weddingLine('bride_family', form.dataset.previewBrideFamily),
-                        weddingLine('groom_family', form.dataset.previewGroomFamily),
-                        weddingLine('ceremony_place', form.dataset.previewVows),
-                        weddingLine('reception_venue', form.dataset.previewReception),
-                        weddingLine('reception_time', form.dataset.previewReceptionTime),
-                        weddingLine('arrive_by', form.dataset.previewArrive),
+                        unprinted(readValue('bride_family')) ? weddingLine('bride_family', form.dataset.previewBrideFamily) : '',
+                        unprinted(readValue('groom_family')) ? weddingLine('groom_family', form.dataset.previewGroomFamily) : '',
                     ].filter(Boolean).forEach((line) => lines.push(line));
                 }
 
@@ -162,12 +422,6 @@ const setupEventCreationForms = () => {
 
                     return line;
                 }));
-            }
-
-            const messageField = previewCard.querySelector('[data-card-field="message"]');
-            if (messageField) {
-                messageField.textContent = message;
-                messageField.hidden = !message;
             }
 
             const dressCodeField = previewCard.querySelector('[data-card-field="dress_code"]');
@@ -315,12 +569,44 @@ const setupEventCreationForms = () => {
 
             openTemplateMenu(query);
         });
-        templateMenu?.addEventListener('change', (event) => {
+        const templateChangeMessage = templatePicker?.dataset.templateChangeConfirm || '';
+        const slotsDifferFromTemplate = (templateId = lastTemplateId) => {
+            if (! canPlace) {
+                return false;
+            }
+
+            const template = previewTemplates[templateId] || {};
+            const baseline = JSON.stringify({ ...slotDefaults, ...(template.textSlots || {}) });
+            const current = JSON.stringify({ ...slotDefaults, ...slots });
+
+            return baseline !== current;
+        };
+
+        templateMenu?.addEventListener('change', async (event) => {
+            const input = event.target instanceof HTMLInputElement ? event.target : null;
             const choice = event.target.closest('[data-template-choice], [data-template-none]');
             const label = choice?.querySelector('span')?.textContent.trim() ?? '';
+            const nextId = input?.value ?? '';
+
+            if (templateChangeMessage && slotsDifferFromTemplate(lastTemplateId) && nextId !== lastTemplateId) {
+                // Hold the change back from the form's own listeners until the host has answered.
+                event.stopPropagation();
+
+                if (! await window.emcaConfirm({ text: templateChangeMessage })) {
+                    const previous = form.querySelector(`[name="invitation_template_id"][value="${lastTemplateId}"]`);
+
+                    if (previous instanceof HTMLInputElement) {
+                        previous.checked = true;
+                    } else if (input) {
+                        input.checked = false;
+                    }
+
+                    return;
+                }
+            }
 
             if (templateSearch) {
-                templateSearch.value = event.target.value === '' ? '' : label;
+                templateSearch.value = nextId === '' ? '' : label;
             }
 
             closeTemplateMenu();
@@ -333,8 +619,57 @@ const setupEventCreationForms = () => {
 
             closeTemplateMenu();
         });
-        form.addEventListener('input', updatePreview);
-        form.addEventListener('change', updatePreview);
+
+        if (canPlace) {
+            slotBindings = bindCardSlotInteractions({
+                preview: previewCard,
+                getSlots: () => slots,
+                setSlots: (next) => {
+                    slots = next;
+                },
+                selectSlot,
+                onChange: () => {
+                    writeSlots();
+                    syncSlotTools();
+                    applySlotStyles();
+                },
+            });
+
+            slotKey?.addEventListener('change', () => selectSlot(slotKey.value));
+            slotTop?.addEventListener('input', () => updateActiveSlot({ top: round(clamp(Number(slotTop.value) || 0, 0, 100)) }));
+            slotLeft?.addEventListener('input', () => updateActiveSlot({ left: round(clamp(Number(slotLeft.value) || 0, 0, 100)) }));
+            slotWidth?.addEventListener('input', () => updateActiveSlot({ width: round(clamp(Number(slotWidth.value) || 10, 10, 100)) }));
+            slotHeight?.addEventListener('input', () => {
+                if (slotHeight.value === '') {
+                    updateActiveSlot({ height: null });
+
+                    return;
+                }
+
+                updateActiveSlot({ height: round(clamp(Number(slotHeight.value) || 4, 4, 100)) });
+            });
+            slotAlign?.addEventListener('change', () => updateActiveSlot({ align: slotAlign.value }));
+            form.querySelector('[data-create-reset-slots]')?.addEventListener('click', () => {
+                loadSlotsForTemplate(selectedTemplateId());
+                selectSlot(activeSlotKey);
+                updatePreview();
+            });
+            writeSlots();
+            syncSlotTools();
+            applySlotStyles();
+        }
+
+        form.addEventListener('input', () => {
+            updatePreview();
+        });
+        form.addEventListener('change', (event) => {
+            if (event.target?.matches?.('[name="type"]') || event.target?.closest?.('[data-preview-input="type"]')) {
+                applyCategoryWording();
+            }
+
+            updatePreview();
+        });
+        applyCategoryWording();
         syncOrganizationName();
         closeTemplateMenu();
     });
@@ -536,11 +871,465 @@ const setupGuestRows = () => {
     });
 };
 
+const setupGuestListToggles = () => {
+    if (window.emcaGuestListReady) {
+        return;
+    }
+
+    window.emcaGuestListReady = true;
+
+    document.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-guest-list-toggle]');
+
+        if (!button) {
+            return;
+        }
+
+        const list = document.getElementById(button.getAttribute('aria-controls'));
+
+        if (!list) {
+            return;
+        }
+
+        list.hidden = !list.hidden;
+        const open = !list.hidden;
+        button.setAttribute('aria-expanded', open ? 'true' : 'false');
+
+        const label = button.querySelector('[data-guest-list-label]');
+
+        if (label) {
+            label.textContent = open ? button.dataset.guestListHide : button.dataset.guestListShow;
+        }
+    });
+};
+
+const setupSubscriptionForms = () => {
+    document.querySelectorAll('[data-subscription-form]').forEach((form) => {
+        if (form.dataset.subscriptionFormReady === '1') {
+            return;
+        }
+
+        form.dataset.subscriptionFormReady = '1';
+
+        const balance = Number(form.querySelector('[data-wallet-balance]')?.dataset.walletBalance ?? 0);
+        const walletButton = form.querySelector('[data-wallet-pay]');
+        const shortNote = form.querySelector('[data-wallet-short]');
+        const paymentMethods = form.querySelector('[data-payment-methods]');
+        let lastPeriod = form.querySelector('[name="period"]:checked')?.value || '';
+
+        const syncPrices = () => {
+            const selected = form.querySelector('[name="period"]:checked');
+            const price = Number(selected?.dataset.price ?? 0);
+
+            form.querySelectorAll('[data-selected-price]').forEach((node) => {
+                node.textContent = price.toLocaleString('en-US');
+            });
+
+            if (walletButton) {
+                const canAfford = selected !== null && balance >= price;
+                walletButton.disabled = ! canAfford;
+
+                if (shortNote) {
+                    shortNote.hidden = canAfford || selected === null;
+                }
+            }
+        };
+
+        const scrollToPaymentMethods = () => {
+            if (! paymentMethods) {
+                return;
+            }
+
+            paymentMethods.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+
+        form.addEventListener('change', (event) => {
+            const target = event.target;
+
+            if (! (target instanceof HTMLInputElement)) {
+                syncPrices();
+
+                return;
+            }
+
+            if (target.name === 'period') {
+                const nextPeriod = target.value;
+
+                if (nextPeriod !== lastPeriod) {
+                    lastPeriod = nextPeriod;
+                    scrollToPaymentMethods();
+                }
+            }
+
+            syncPrices();
+        });
+
+        form.querySelectorAll('[name="period"]').forEach((input) => {
+            input.addEventListener('click', () => {
+                if (input instanceof HTMLInputElement && input.checked && input.value === lastPeriod) {
+                    scrollToPaymentMethods();
+                }
+            });
+        });
+
+        syncPrices();
+    });
+};
+
+const setupOtpFields = () => {
+    document.querySelectorAll('[data-otp-input]').forEach((input) => {
+        if (!(input instanceof HTMLInputElement) || input.dataset.otpReady === '1') {
+            return;
+        }
+
+        input.dataset.otpReady = '1';
+
+        const form = input.closest('form');
+        const autoSubmit = Boolean(form?.hasAttribute('data-otp-auto-submit'));
+        let submitting = false;
+
+        const digits = () => input.value.replace(/\D/g, '').slice(0, 6);
+
+        const syncValue = () => {
+            const value = digits();
+            input.value = value;
+
+            return value;
+        };
+
+        input.addEventListener('input', () => {
+            const value = syncValue();
+
+            if (! autoSubmit || ! form || submitting || value.length < 6) {
+                return;
+            }
+
+            if (typeof form.requestSubmit === 'function') {
+                submitting = true;
+                form.querySelectorAll('[type="submit"]').forEach((button) => {
+                    button.disabled = true;
+                });
+                form.requestSubmit();
+
+                return;
+            }
+
+            submitting = true;
+            form.submit();
+        });
+
+        input.addEventListener('blur', () => {
+            syncValue();
+        });
+    });
+};
+
+const setupRegistrationCopy = () => {
+    document.querySelectorAll('[data-copy-registration-url]').forEach((button) => {
+        if (button.dataset.copyReady === '1') {
+            return;
+        }
+
+        button.dataset.copyReady = '1';
+        button.addEventListener('click', async () => {
+            const url = button.closest('.card-body')?.querySelector('[data-registration-url]')?.textContent?.trim();
+
+            if (! url || ! navigator.clipboard?.writeText) {
+                return;
+            }
+
+            try {
+                await navigator.clipboard.writeText(url);
+                window.emcaAlert?.({
+                    icon: 'success',
+                    title: button.dataset.copied || 'Link copied',
+                    timer: 1600,
+                    showConfirmButton: false,
+                });
+            } catch (error) {
+                // Clipboard can fail without a secure context; leave the URL visible.
+            }
+        });
+    });
+};
+
+const setupTemplateHoverPreview = () => {
+    if (document.body.dataset.templateHoverReady === '1') {
+        return;
+    }
+
+    document.body.dataset.templateHoverReady = '1';
+
+    const findPreview = (choice) => choice?.closest('[data-template-picker]')?.querySelector('[data-template-hover-preview]');
+
+    const hidePreview = (preview) => {
+        if (!preview) {
+            return;
+        }
+
+        preview.hidden = true;
+        preview.setAttribute('aria-hidden', 'true');
+    };
+
+    const placePreview = (preview, event) => {
+        const offset = 18;
+        const margin = 12;
+        const width = preview.offsetWidth;
+        const height = preview.offsetHeight;
+        let left = event.clientX + offset;
+        let top = event.clientY + offset;
+
+        if (left + width > window.innerWidth - margin) {
+            left = Math.max(margin, event.clientX - offset - width);
+        }
+
+        if (top + height > window.innerHeight - margin) {
+            top = Math.max(margin, window.innerHeight - margin - height);
+        }
+
+        preview.style.left = `${left}px`;
+        preview.style.top = `${top}px`;
+    };
+
+    /**
+     * Paint the hovered template onto a copy of the live preview card so the
+     * host sees the real artwork, fonts, photo and text positions.
+     */
+    const renderTemplateCard = (preview, holder, choice, design) => {
+        const form = choice.closest('form');
+        // The New event modal and the Edit invitation page each have one live card.
+        const live = form?.querySelector('[data-preview-card], [data-designer-preview]');
+
+        if (!live) {
+            return false;
+        }
+
+        const width = live.offsetWidth || 360;
+        const height = live.offsetHeight || 560;
+        const scale = Math.min(1, 220 / width);
+        const clone = live.cloneNode(true);
+        const photo = clone.querySelector('[data-card-photo]');
+        const canPlace = Boolean(form.querySelector('[data-create-slots], [data-designer-slots]'));
+        let slotDefaults = {};
+
+        try {
+            slotDefaults = form.dataset.previewSlotDefaults ? JSON.parse(form.dataset.previewSlotDefaults) : {};
+        } catch (error) {
+            slotDefaults = {};
+        }
+
+        // The copy must never be picked up by the form's own preview logic.
+        ['data-preview-card', 'data-designer-preview', 'data-preview-placeholders'].forEach((attribute) => clone.removeAttribute(attribute));
+        clone.querySelectorAll('[data-card-field], [data-card-photo], [data-card-lines]').forEach((node) => {
+            ['data-card-field', 'data-card-photo', 'data-card-lines'].forEach((attribute) => node.removeAttribute(attribute));
+        });
+        clone.querySelectorAll('.jp-card__slot-resize').forEach((node) => node.remove());
+        clone.querySelectorAll('.is-active').forEach((node) => node.classList.remove('is-active'));
+        clone.classList.remove('is-editing');
+        clone.setAttribute('aria-hidden', 'true');
+
+        ['classic', 'elegant', 'modern', 'minimal'].forEach((layout) => {
+            clone.classList.toggle(`jp-card--${layout}`, design.layout === layout);
+        });
+        clone.style.setProperty('--jp-paper', design.paper);
+        clone.style.setProperty('--jp-ink', design.ink);
+        clone.style.setProperty('--jp-accent', design.accent);
+        clone.style.setProperty('--jp-font', design.fontFamily);
+        clone.style.setProperty('--jp-bg', design.backgroundUrl
+            ? `url("${encodeURI(design.backgroundUrl).replaceAll('"', '%22')}")`
+            : 'none');
+
+        const showPhoto = Boolean(design.portraitSlot && design.portraitUrl);
+        clone.classList.toggle('jp-card--has-photo', showPhoto);
+
+        if (photo) {
+            photo.hidden = !showPhoto;
+            photo.classList.remove('jp-card__photo--arch', 'jp-card__photo--circle', 'jp-card__photo--frame');
+            photo.classList.add(`jp-card__photo--${design.portraitSlot?.shape || 'frame'}`);
+            ['top', 'left', 'width', 'height', 'radius', 'clip'].forEach((key) => {
+                const value = design.portraitSlot?.box?.[key];
+
+                if (value) {
+                    photo.style.setProperty(`--photo-${key}`, value);
+                } else {
+                    photo.style.removeProperty(`--photo-${key}`);
+                }
+            });
+
+            if (design.portraitSlot?.box?.copy) {
+                clone.style.setProperty('--photo-copy', design.portraitSlot.box.copy);
+            } else {
+                clone.style.removeProperty('--photo-copy');
+            }
+
+            if (showPhoto) {
+                photo.src = design.portraitUrl;
+            }
+        }
+
+        const placedSlots = canPlace
+            ? { ...slotDefaults, ...(design.textSlots || {}) }
+            : (design.textSlots || null);
+        const placed = Boolean(placedSlots && Object.keys(placedSlots).length);
+
+        [...clone.classList].filter((cls) => cls === 'jp-card--scene' || cls.startsWith('jp-card--scene-')).forEach((cls) => clone.classList.remove(cls));
+
+        if (design.scene && !placed) {
+            clone.classList.add('jp-card--scene', `jp-card--scene-${design.scene}`);
+        }
+
+        clone.classList.toggle('jp-card--placed', placed);
+        clone.querySelectorAll('[data-card-slot]').forEach((node) => {
+            ['top', 'left', 'width', 'height', 'textAlign'].forEach((property) => node.style.removeProperty(property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)));
+
+            const slot = placed ? placedSlots[node.dataset.cardSlot] : null;
+
+            if (!slot) {
+                return;
+            }
+
+            node.style.top = `${slot.top}%`;
+            node.style.left = `${slot.left}%`;
+            node.style.width = `${slot.width}%`;
+            node.style.textAlign = slot.align;
+
+            if (typeof slot.height === 'number') {
+                node.style.height = `${slot.height}%`;
+            }
+        });
+
+        // Wording that comes from the template itself, unless the host typed their own.
+        [['headline', design.headline], ['message', design.message]].forEach(([field, text]) => {
+            const typed = form.querySelector(`[name="${field}"]`)?.value.trim();
+            const target = clone.querySelector(`.jp-card__${field}`);
+
+            if (target && !typed && text) {
+                target.textContent = text;
+                target.classList.remove('jp-card__is-placeholder');
+                target.hidden = false;
+            }
+        });
+
+        const title = clone.querySelector('.jp-card__title');
+
+        if (title) {
+            title.hidden = !(clone.classList.contains('jp-card--scene') && !placed) || title.textContent.trim() === '';
+        }
+
+        clone.style.width = `${width}px`;
+        clone.style.height = `${height}px`;
+        clone.style.minHeight = `${height}px`;
+        clone.style.margin = '0';
+        clone.style.transform = `scale(${scale})`;
+        clone.style.transformOrigin = 'top left';
+
+        holder.removeAttribute('style');
+        holder.classList.add('is-live');
+        holder.style.width = `${width * scale}px`;
+        holder.style.height = `${height * scale}px`;
+        holder.replaceChildren(clone);
+        preview.style.width = `${width * scale + 16}px`;
+
+        return true;
+    };
+
+    const showPreview = (choice, event) => {
+        const preview = findPreview(choice);
+
+        if (!preview || !choice.dataset.templatePreview) {
+            return;
+        }
+
+        let design = null;
+
+        try {
+            design = JSON.parse(choice.dataset.templatePreview);
+        } catch (error) {
+            hidePreview(preview);
+
+            return;
+        }
+
+        const card = preview.querySelector('[data-template-hover-card]');
+        const name = preview.querySelector('[data-template-hover-name]');
+        const label = choice.querySelector('span')?.childNodes[0]?.textContent?.trim()
+            || choice.querySelector('span')?.textContent?.trim()
+            || '';
+        const choiceKey = choice.dataset.templateId || label;
+
+        if (card && (preview.dataset.shownFor !== choiceKey || preview.hidden)) {
+            // Prefer the real card (with the host's own words); fall back to a colour swatch.
+            if (!renderTemplateCard(preview, card, choice, design)) {
+                preview.style.width = '';
+                card.classList.remove('is-live');
+                card.removeAttribute('style');
+                card.replaceChildren();
+                card.style.background = design.paper || '#fff8f4';
+                card.style.color = design.ink || '#1c1c1c';
+                card.style.borderColor = design.accent || 'rgba(15, 23, 42, 0.12)';
+                card.textContent = label;
+            }
+
+            preview.dataset.shownFor = choiceKey;
+        }
+
+        if (name) {
+            name.textContent = label;
+        }
+
+        preview.hidden = false;
+        preview.removeAttribute('aria-hidden');
+        placePreview(preview, event);
+    };
+
+    document.addEventListener('mouseover', (event) => {
+        const choice = event.target.closest('[data-template-choice]');
+
+        if (!choice || choice.hidden || !choice.dataset.templatePreview) {
+            return;
+        }
+
+        showPreview(choice, event);
+    });
+
+    document.addEventListener('mousemove', (event) => {
+        const choice = event.target.closest('[data-template-choice]');
+
+        if (!choice || choice.hidden || !choice.dataset.templatePreview) {
+            return;
+        }
+
+        const preview = findPreview(choice);
+
+        if (!preview || preview.hidden) {
+            return;
+        }
+
+        placePreview(preview, event);
+    });
+
+    document.addEventListener('mouseout', (event) => {
+        const choice = event.target.closest('[data-template-choice]');
+
+        if (!choice || choice.contains(event.relatedTarget)) {
+            return;
+        }
+
+        hidePreview(findPreview(choice));
+    });
+};
+
 const initPage = () => {
     settleDoorResult();
     setupDoorArrivals();
     setupGuestRows();
+    setupGuestListToggles();
     setupEventCreationForms();
+    setupOtpFields();
+    setupSubscriptionForms();
+    setupTemplateHoverPreview();
+    setupLivePreviews();
+    setupRegistrationCopy();
 
     document.querySelectorAll('[data-qr]').forEach((node) => {
         if (!window.QRCode || !node.dataset.qr || node.dataset.qrReady === '1') {
@@ -560,170 +1349,452 @@ const initPage = () => {
     });
 
     {
-        const manualValue = '__manual__';
-        const locationForms = [...document.querySelectorAll('[data-location-form]')];
-        let locationsPromise;
-
-        const loadLocations = (url) => {
-            locationsPromise ??= fetch(url, { headers: { Accept: 'application/json' } }).then((response) => {
-                if (!response.ok) {
-                    throw new Error(`Tanzania location data request failed with status ${response.status}.`);
+        const setupFormDrafts = () => {
+            document.querySelectorAll('form[data-profile-draft], form[data-event-draft]').forEach((form) => {
+                if (form.dataset.formDraftReady === '1') {
+                    return;
                 }
 
-                return response.json();
-            });
+                form.dataset.formDraftReady = '1';
 
-            return locationsPromise;
+                const storageKey = form.dataset.profileDraftKey || form.dataset.eventDraftKey;
+
+                if (! storageKey) {
+                    return;
+                }
+
+                const draftFields = () => [...form.querySelectorAll('[data-draft-field][name]')];
+
+                const readDraft = () => {
+                    try {
+                        return JSON.parse(window.sessionStorage.getItem(storageKey) || 'null');
+                    } catch (error) {
+                        return null;
+                    }
+                };
+
+                const readFieldValue = (field) => {
+                    if (field instanceof HTMLInputElement && (field.type === 'checkbox' || field.type === 'radio')) {
+                        return field.checked;
+                    }
+
+                    return field.value;
+                };
+
+                const applyFieldValue = (field, value) => {
+                    if (field instanceof HTMLInputElement && field.type === 'checkbox') {
+                        field.checked = Boolean(value);
+
+                        return;
+                    }
+
+                    if (field instanceof HTMLInputElement && field.type === 'radio') {
+                        field.checked = field.value === String(value);
+
+                        return;
+                    }
+
+                    if (typeof value !== 'string') {
+                        return;
+                    }
+
+                    field.value = value;
+
+                    if (field.dataset.locationCountry !== undefined
+                        || field.dataset.locationRegion !== undefined
+                        || field.dataset.locationDistrict !== undefined
+                        || field.dataset.locationWard !== undefined) {
+                        field.dataset.current = value === '__manual__'
+                            ? (readDraft()?.[`${field.name}_manual`] || value)
+                            : value;
+                    }
+                };
+
+                const savedLabel = form.querySelector('[data-event-draft-saved]');
+                let savedTimer = 0;
+
+                const markDraftSaved = () => {
+                    if (! savedLabel) {
+                        return;
+                    }
+
+                    const now = new Date();
+                    const stamp = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    savedLabel.textContent = `${savedLabel.dataset.savedPrefix || 'Saved'} ${stamp}`;
+                };
+
+                const writeDraft = () => {
+                    const values = {};
+
+                    draftFields().forEach((field) => {
+                        if (field instanceof HTMLInputElement && field.type === 'radio') {
+                            if (field.checked) {
+                                values[field.name] = field.value;
+                            }
+
+                            return;
+                        }
+
+                        values[field.name] = readFieldValue(field);
+                    });
+
+                    values.__step = form.dataset.currentStep || form.dataset.startStep || '1';
+
+                    window.sessionStorage.setItem(storageKey, JSON.stringify(values));
+
+                    window.clearTimeout(savedTimer);
+                    savedTimer = window.setTimeout(markDraftSaved, 400);
+                };
+
+                const applyDraft = () => {
+                    const draft = readDraft();
+
+                    if (! draft || typeof draft !== 'object') {
+                        return;
+                    }
+
+                    draftFields().forEach((field) => {
+                        if (! Object.prototype.hasOwnProperty.call(draft, field.name)) {
+                            return;
+                        }
+
+                        applyFieldValue(field, draft[field.name]);
+                    });
+
+                    if (draft.__step) {
+                        form.dataset.startStep = String(draft.__step);
+                    }
+                };
+
+                applyDraft();
+                form.dispatchEvent(new Event('input', { bubbles: true }));
+                form.dispatchEvent(new Event('change', { bubbles: true }));
+
+                form.addEventListener('input', writeDraft);
+                form.addEventListener('change', writeDraft);
+                form.addEventListener('submit', () => {
+                    window.sessionStorage.removeItem(storageKey);
+                });
+            });
         };
 
-        const setupLocationFields = async (form) => {
-            const fields = form.querySelector('[data-location-fields]');
+        setupFormDrafts();
 
-            if (!fields) {
+        document.addEventListener('click', async (event) => {
+            const reset = event.target instanceof Element ? event.target.closest('[data-create-event-reset]') : null;
+
+            if (! reset || ! await window.emcaConfirm({
+                title: reset.dataset.confirmTitle || undefined,
+                text: reset.dataset.confirm || undefined,
+                confirmButtonText: reset.dataset.confirmOk || undefined,
+            })) {
                 return;
             }
 
-            const country = fields.querySelector('[data-location-country]');
-            const region = fields.querySelector('[data-location-region]');
-            const district = fields.querySelector('[data-location-district]');
-            const ward = fields.querySelector('[data-location-ward]');
-            const manualPanels = fields.querySelectorAll('[data-location-manual-panel]');
-            const required = fields.dataset.locationRequired === 'true';
-            const manualLabel = fields.dataset.locationManualLabel;
-            const showManualField = (name, select) => {
-                const panel = fields.querySelector(`[data-location-manual-panel="${name}"]`);
-                const input = fields.querySelector(`[data-location-manual="${name}"]`);
-                const isManual = select.value === manualValue;
+            const url = new URL(window.location.href);
+            url.searchParams.set('new', '1');
+            window.location.assign(url.toString());
+        });
 
-                panel?.classList.toggle('d-none', !isManual);
+        const manualValue = '__manual__';
+        const locationForms = [...document.querySelectorAll('[data-location-form]')];
+        const locationKeys = ['country', 'region', 'district', 'ward', 'street'];
+        const itemCache = new Map();
 
-                if (input) {
-                    input.required = required && isManual;
+        const fetchItems = async (url) => {
+            if (itemCache.has(url)) {
+                return itemCache.get(url);
+            }
+
+            const promise = fetch(url, { headers: { Accept: 'application/json' } }).then(async (response) => {
+                if (! response.ok) {
+                    throw new Error(`Location lookup failed with status ${response.status}.`);
                 }
-            };
-            const setOptions = (select, placeholder, values, current) => {
-                select.replaceChildren(new Option(placeholder, ''));
 
-                values.forEach((value) => select.add(new Option(value, value)));
-                select.add(new Option(manualLabel, manualValue));
+                const payload = await response.json();
 
-                select.value = values.includes(current) ? current : current ? manualValue : '';
-
-                return select.value;
-            };
-            const setCountry = () => {
-                const current = country.dataset.current;
-                const selectedCountry = current === 'Tanzania' ? 'Tanzania' : current ? manualValue : '';
-
-                country.value = selectedCountry;
-                showManualField('country', country);
-
-                const manualCountry = fields.querySelector('[data-location-manual="country"]');
-
-                if (manualCountry && selectedCountry === manualValue && !manualCountry.value) {
-                    manualCountry.value = current;
-                }
-            };
-            const setRegion = (data, current = '') => {
-                const regions = country.value === 'Tanzania' ? Object.keys(data) : [];
-                const selected = setOptions(region, 'Choose a region', regions, current);
-                showManualField('region', region);
-
-                return selected;
-            };
-            const setDistrict = (data, current = '') => {
-                const districts = country.value === 'Tanzania' && region.value !== manualValue && region.value
-                    ? Object.keys(data[region.value]?.districts || {})
+                return Array.isArray(payload.items)
+                    ? payload.items.map((item) => (typeof item === 'string' ? item : item.name)).filter(Boolean)
                     : [];
-                const selected = setOptions(district, 'Choose a district', districts, current);
-                showManualField('district', district);
+            });
 
-                return selected;
+            itemCache.set(url, promise);
+            promise.catch(() => itemCache.delete(url));
+
+            return promise;
+        };
+
+        const setupLocationFields = (form) => {
+            const fields = form.querySelector('[data-location-fields]');
+            const base = (form.dataset.locationsBase || '').replace(/\/$/, '');
+
+            if (! fields || ! base) {
+                return;
+            }
+
+            const manualLabel = fields.dataset.locationManualLabel || 'Type a name that is not listed';
+            const selects = {};
+            const manuals = {};
+            const tokens = {};
+            const error = fields.querySelector('[data-location-error]');
+
+            locationKeys.forEach((key) => {
+                selects[key] = fields.querySelector(`[data-location-select="${key}"]`);
+                manuals[key] = fields.querySelector(`[data-location-manual="${key}"]`);
+                tokens[key] = 0;
+            });
+
+            if (locationKeys.some((key) => ! selects[key] || ! manuals[key])) {
+                return;
+            }
+
+            const chosen = (key) => {
+                if (selects[key].value === manualValue) {
+                    return manuals[key].value.trim();
+                }
+
+                return selects[key].value.trim();
             };
-            const setWard = (data, current = '') => {
-                const wards = country.value === 'Tanzania' && region.value !== manualValue && district.value !== manualValue
-                    ? data[region.value]?.districts?.[district.value]?.wards || []
-                    : [];
 
-                setOptions(ward, 'Choose a ward', wards, current);
-                showManualField('ward', ward);
-            };
+            const fill = (key, names) => {
+                const select = selects[key];
+                const previous = select.value;
+                const placeholder = select.dataset.placeholder || '';
+                select.replaceChildren();
 
-            setCountry();
+                const blank = document.createElement('option');
+                blank.value = '';
+                blank.textContent = placeholder;
+                select.appendChild(blank);
 
-            country.addEventListener('change', async () => {
-                showManualField('country', country);
-
-                try {
-                    const data = await loadLocations(form.dataset.locationUrl);
-                    setRegion(data);
-                    setDistrict(data);
-                    setWard(data);
-                } catch (error) {
-                    console.error(error);
-                }
-            });
-
-            region.addEventListener('change', async () => {
-                showManualField('region', region);
-
-                try {
-                    const data = await loadLocations(form.dataset.locationUrl);
-                    setDistrict(data);
-                    setWard(data);
-                } catch (error) {
-                    console.error(error);
-                }
-            });
-
-            district.addEventListener('change', async () => {
-                showManualField('district', district);
-
-                try {
-                    const data = await loadLocations(form.dataset.locationUrl);
-                    setWard(data);
-                } catch (error) {
-                    console.error(error);
-                }
-            });
-
-            ward.addEventListener('change', () => {
-                showManualField('ward', ward);
-            });
-
-            try {
-                const data = await loadLocations(form.dataset.locationUrl);
-                const selectedRegion = setRegion(data, region.dataset.current);
-                const selectedDistrict = setDistrict(data, district.dataset.current);
-
-                setWard(data, ward.dataset.current);
-                region.dataset.current = selectedRegion;
-                district.dataset.current = selectedDistrict;
-            } catch (error) {
-                console.error(error);
-                country.value = manualValue;
-                region.replaceChildren(new Option(manualLabel, manualValue));
-                district.replaceChildren(new Option(manualLabel, manualValue));
-                ward.replaceChildren(new Option(manualLabel, manualValue));
-                region.value = manualValue;
-                district.value = manualValue;
-                ward.value = manualValue;
-                manualPanels.forEach((panel) => panel.classList.remove('d-none'));
-
-                const countryManual = fields.querySelector('[data-location-manual="country"]');
-
-                if (countryManual && !countryManual.value) {
-                    countryManual.value = country.dataset.current === 'Tanzania' ? 'Tanzania' : '';
-                }
-
-                fields.querySelector('[data-location-error]')?.classList.remove('d-none');
-                manualPanels.forEach((panel) => {
-                    const input = panel.querySelector('input');
-
-                    if (input) {
-                        input.required = required;
-                    }
+                names.forEach((name) => {
+                    const option = document.createElement('option');
+                    option.value = name;
+                    option.textContent = name;
+                    select.appendChild(option);
                 });
+
+                const manual = document.createElement('option');
+                manual.value = manualValue;
+                manual.textContent = manualLabel;
+                select.appendChild(manual);
+
+                if (previous === manualValue || names.includes(previous)) {
+                    select.value = previous;
+                }
+            };
+
+            const endpoint = (key) => {
+                const country = chosen('country');
+                const region = chosen('region');
+                const district = chosen('district');
+                const ward = chosen('ward');
+                const query = new URLSearchParams();
+
+                if (country === '') {
+                    return '';
+                }
+
+                query.set('country', country);
+                query.set('limit', key === 'street' ? '40' : '200');
+
+                if (key === 'region') {
+                    return `${base}/regions?${query.toString()}`;
+                }
+
+                if (region === '') {
+                    return '';
+                }
+
+                query.set('region', region);
+
+                if (key === 'district') {
+                    return `${base}/districts?${query.toString()}`;
+                }
+
+                if (district === '') {
+                    return '';
+                }
+
+                query.set('district', district);
+
+                if (key === 'ward') {
+                    return `${base}/wards?${query.toString()}`;
+                }
+
+                query.set('ward', ward);
+                query.set('q', manuals.street.value.trim());
+
+                return `${base}/streets?${query.toString()}`;
+            };
+
+            const load = async (key) => {
+                const url = endpoint(key);
+                const token = ++tokens[key];
+
+                if (url === '') {
+                    if (key !== 'country') {
+                        fill(key, []);
+                    }
+
+                    return;
+                }
+
+                try {
+                    const names = await fetchItems(url);
+
+                    if (token !== tokens[key]) {
+                        return;
+                    }
+
+                    fill(key, names);
+                    error?.classList.add('d-none');
+                } catch (loadError) {
+                    if (token !== tokens[key]) {
+                        return;
+                    }
+
+                    error?.classList.remove('d-none');
+                }
+            };
+
+            const clearAfter = (key) => {
+                locationKeys.slice(locationKeys.indexOf(key) + 1).forEach((child) => {
+                    tokens[child] += 1;
+                    manuals[child].value = '';
+                    fill(child, []);
+                });
+            };
+
+            const resolveTyped = async (key) => {
+                const typed = manuals[key].value.trim();
+
+                if (typed === '' || key === 'street') {
+                    return;
+                }
+
+                const country = key === 'country' ? typed : chosen('country');
+                const query = new URLSearchParams();
+                query.set('q', typed);
+                query.set('limit', '10');
+
+                let path = 'countries';
+
+                if (key !== 'country') {
+                    if (country === '') {
+                        return;
+                    }
+
+                    query.set('country', country);
+                    path = `${key}s`;
+                }
+
+                if (key === 'district' || key === 'ward') {
+                    if (chosen('region') === '') {
+                        return;
+                    }
+
+                    query.set('region', chosen('region'));
+                }
+
+                if (key === 'ward') {
+                    if (chosen('district') === '') {
+                        return;
+                    }
+
+                    query.set('district', chosen('district'));
+                }
+
+                try {
+                    const names = await fetchItems(`${base}/${path}?${query.toString()}`);
+                    const exact = names.find((name) => name.toLocaleLowerCase() === typed.toLocaleLowerCase());
+                    const match = exact || (names.length === 1 ? names[0] : '');
+
+                    if (match === '') {
+                        return;
+                    }
+
+                    if (key === 'country' && ! [...selects.country.options].some((option) => option.value === match)) {
+                        return;
+                    }
+
+                    if (key !== 'country' && ! [...selects[key].options].some((option) => option.value === match)) {
+                        const existing = [...selects[key].options].map((option) => option.value).filter((value) => value && value !== manualValue);
+                        fill(key, [...new Set([...existing, match])]);
+                    }
+
+                    manuals[key].value = '';
+                    selects[key].value = match;
+                    selects[key].dispatchEvent(new Event('change'));
+                } catch (resolveError) {
+                    error?.classList.remove('d-none');
+                }
+            };
+
+            selects.country.addEventListener('change', () => {
+                clearAfter('country');
+
+                if (chosen('country') !== '') {
+                    load('region');
+                }
+            });
+
+            selects.region.addEventListener('change', () => {
+                clearAfter('region');
+
+                if (chosen('region') !== '') {
+                    load('district');
+                    load('street');
+                }
+            });
+
+            selects.district.addEventListener('change', () => {
+                clearAfter('district');
+
+                if (chosen('district') !== '') {
+                    load('ward');
+                    load('street');
+                }
+            });
+
+            selects.ward.addEventListener('change', () => {
+                tokens.street += 1;
+                fill('street', []);
+
+                if (chosen('ward') !== '' || chosen('district') !== '') {
+                    load('street');
+                }
+            });
+
+            ['country', 'region', 'district', 'ward'].forEach((key) => {
+                manuals[key].addEventListener('blur', () => {
+                    resolveTyped(key);
+                });
+            });
+
+            manuals.street.addEventListener('input', () => {
+                window.clearTimeout(manuals.street.timer);
+                manuals.street.timer = window.setTimeout(() => {
+                    if (chosen('country') !== '' && chosen('region') !== '') {
+                        load('street');
+                    }
+                }, 200);
+            });
+
+            if (chosen('country') !== '' && selects.region.options.length <= 2) {
+                load('region');
+            }
+
+            if (chosen('region') !== '' && selects.district.options.length <= 2) {
+                load('district');
+            }
+
+            if (chosen('district') !== '' && selects.ward.options.length <= 2) {
+                load('ward');
+            }
+
+            if (chosen('country') !== '' && chosen('region') !== '') {
+                load('street');
             }
         };
 
@@ -747,8 +1818,33 @@ const initPage = () => {
 
             const indicators = [...form.querySelectorAll('[data-step-indicator]')];
             const previousButtons = [...form.querySelectorAll('[data-step-back]')];
+            const nextButtons = [...form.querySelectorAll('[data-step-next]')];
             const submitButton = form.querySelector('[data-step-submit]');
             let currentStep = Number(form.dataset.startStep || 1);
+
+            const validateStep = (step) => {
+                const activePanel = panels.find((panel) => Number(panel.dataset.stepPanel) === step);
+
+                if (! activePanel) {
+                    return true;
+                }
+
+                const invalidInput = [...activePanel.querySelectorAll('input, select, textarea')]
+                    .find((input) => ! input.disabled && ! input.checkValidity());
+
+                if (invalidInput) {
+                    invalidInput.reportValidity();
+
+                    return false;
+                }
+
+                return true;
+            };
+
+            const persistStep = () => {
+                form.dataset.currentStep = String(currentStep);
+                form.dispatchEvent(new Event('change', { bubbles: true }));
+            };
 
             const showStep = (step) => {
                 currentStep = Math.min(Math.max(step, 1), panels.length);
@@ -756,7 +1852,7 @@ const initPage = () => {
                 panels.forEach((panel) => {
                     const active = Number(panel.dataset.stepPanel) === currentStep;
 
-                    panel.hidden = !active;
+                    panel.hidden = ! active;
                     panel.querySelectorAll('[data-step-required]').forEach((input) => {
                         input.required = active;
                     });
@@ -765,39 +1861,61 @@ const initPage = () => {
                 indicators.forEach((indicator) => {
                     const active = Number(indicator.dataset.stepIndicator) === currentStep;
 
+                    indicator.classList.toggle('is-active', active);
                     indicator.classList.toggle('bg-primary', active);
-                    indicator.classList.toggle('bg-light', !active);
-                    indicator.classList.toggle('text-dark', !active);
-                    indicator.classList.toggle('border', !active);
+                    indicator.classList.toggle('bg-light', ! active);
+                    indicator.classList.toggle('text-dark', ! active);
+                    indicator.classList.toggle('border', ! active);
+                    indicator.setAttribute('aria-current', active ? 'step' : 'false');
                 });
 
                 previousButtons.forEach((button) => {
                     button.hidden = currentStep === 1;
                 });
 
+                nextButtons.forEach((button) => {
+                    button.hidden = currentStep === panels.length;
+                });
+
                 if (submitButton) {
                     submitButton.hidden = currentStep !== panels.length;
                 }
+
+                persistStep();
             };
 
-            form.querySelectorAll('[data-step-next]').forEach((button) => {
-                button.addEventListener('click', () => {
-                    const activePanel = panels.find((panel) => Number(panel.dataset.stepPanel) === currentStep);
-                    const invalidInput = [...activePanel.querySelectorAll('input, select, textarea')]
-                        .find((input) => !input.checkValidity());
+            const goToStep = (step) => {
+                const target = Math.min(Math.max(step, 1), panels.length);
 
-                    if (invalidInput) {
-                        invalidInput.reportValidity();
+                if (target === currentStep) {
+                    return;
+                }
 
-                        return;
+                if (target > currentStep) {
+                    for (let stepNumber = currentStep; stepNumber < target; stepNumber += 1) {
+                        if (! validateStep(stepNumber)) {
+                            showStep(stepNumber);
+
+                            return;
+                        }
                     }
+                }
 
-                    showStep(currentStep + 1);
-                });
+                showStep(target);
+            };
+
+            nextButtons.forEach((button) => {
+                button.addEventListener('click', () => goToStep(currentStep + 1));
             });
 
             previousButtons.forEach((button) => {
-                button.addEventListener('click', () => showStep(currentStep - 1));
+                button.addEventListener('click', () => goToStep(currentStep - 1));
+            });
+
+            form.querySelectorAll('[data-step-jump]').forEach((button) => {
+                button.addEventListener('click', () => {
+                    goToStep(Number(button.dataset.stepJump || 1));
+                });
             });
 
             showStep(currentStep);
@@ -863,8 +1981,10 @@ const initPage = () => {
             line.hidden = true;
         }
 
-        if (stage && stage.querySelector('[data-scanner-verdict]')?.hidden !== false) {
-            stage.hidden = true;
+        // Keep the compact stage visible after Close camera (phones / tablets).
+        if (stage) {
+            stage.hidden = false;
+            stage.classList.remove('is-scanning');
         }
 
         start.dataset.scannerActive = 'false';
@@ -989,6 +2109,7 @@ const initPage = () => {
 
         if (stage) {
             stage.hidden = false;
+            stage.classList.add('is-scanning');
         }
 
         if (line) {
@@ -1005,11 +2126,6 @@ const initPage = () => {
             await video.play();
         } catch {
             stopScanner();
-
-            if (stage) {
-                stage.hidden = false;
-            }
-
             setStatus(start.dataset.scannerDenied || 'Allow the camera, or type the card number.');
 
             return;
@@ -1043,8 +2159,39 @@ document.addEventListener('submit', (event) => {
     }, 8000);
 }, true);
 
-document.addEventListener('DOMContentLoaded', initPage);
 document.addEventListener('emca:page-load', initPage);
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initPage);
+} else {
+    initPage();
+}
+
+document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[data-emca-canva-open]');
+
+    if (! link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+    }
+
+    const href = link.getAttribute('href');
+
+    if (! href) {
+        return;
+    }
+
+    event.preventDefault();
+
+    const popup = window.open(
+        href,
+        'emca-canva',
+        'popup=yes,width=1180,height=820,menubar=no,toolbar=no,location=yes,status=yes,resizable=yes,scrollbars=yes',
+    );
+
+    if (! popup) {
+        window.location.assign(href);
+    }
+});
 
 document.addEventListener('click', (event) => {
     if (!event.target.closest('[data-door-refresh]')) {
@@ -1068,3 +2215,4 @@ document.addEventListener('click', async (event) => {
         button.textContent = original;
     }, 1600);
 });
+

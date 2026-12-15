@@ -213,21 +213,26 @@ function initSidebarMenu() {
 	jQuery('.app-navbar .menu-inner > li > a').next('.menu-inner').slideUp();
 	
 	jQuery('.app-navbar .menubar > li.menu-arrow > a, .app-navbar .menu-inner > li > a').unbind().on('click', function(e){
-		if(jQuery(this).hasClass('open')){
-			jQuery(this).removeClass('open');
-			jQuery(this).parent('li').children('.menu-inner').slideUp();
+		var $link = jQuery(this);
+		var $item = $link.parent('li');
+
+		if($link.hasClass('open')){
+			$link.removeClass('open');
+			$item.removeClass('open');
+			$item.children('.menu-inner').slideUp();
 		}else{
 			if (!window.event.ctrlKey) {
-				jQuery(this).addClass('open');
+				$link.addClass('open');
+				$item.addClass('open');
 			}
-			if(jQuery(this).parent('li').children('.menu-inner').length > 0){
+			if($item.children('.menu-inner').length > 0){
 				
 				e.preventDefault();
-				jQuery(this).next('.menu-inner').slideDown();
-				jQuery(this).parent('li').siblings('li').find('a:first').removeClass('open');
-				jQuery(this).parent('li').siblings('li').children('.menu-inner').slideUp();
+				$link.next('.menu-inner').slideDown();
+				$item.siblings('li').removeClass('open').find('a:first').removeClass('open');
+				$item.siblings('li').children('.menu-inner').slideUp();
 			}else{
-				jQuery(this).next('.menu-inner').slideUp();
+				$link.next('.menu-inner').slideUp();
 			}
 		}
 	});

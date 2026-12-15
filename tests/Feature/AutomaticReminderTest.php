@@ -62,7 +62,7 @@ test('a host can turn the automatic reminder on and off', function () {
             'auto_reminder' => '1',
             'reminder_days' => 4,
         ])
-        ->assertRedirect(route('events.show', $event).'#messages');
+        ->assertRedirect(route('events.messages.index', $event));
 
     expect($event->refresh()->auto_reminder)->toBeTrue()
         ->and($event->reminder_days)->toBe(4);
@@ -71,7 +71,7 @@ test('a host can turn the automatic reminder on and off', function () {
         ->put(route('events.reminder.update', $event), [
             'reminder_days' => 4,
         ])
-        ->assertRedirect(route('events.show', $event).'#messages');
+        ->assertRedirect(route('events.messages.index', $event));
 
     expect($event->refresh()->auto_reminder)->toBeFalse();
 

@@ -25,19 +25,19 @@
                         <span></span>
                         <span></span>
                     </button>
-                    <div class="app-header-start d-none d-md-flex ms-2">
-                        <form class="d-flex align-items-center h-100 w-lg-250px w-xxl-300px position-relative" method="GET" action="{{ route('admin.search') }}" role="search">
-                            <button type="submit" class="btn btn-sm border-0 position-absolute start-0 ms-3 p-0" aria-label="{{ __('Search') }}">
-                                <i class="fi fi-rr-search"></i>
-                            </button>
-                            <input type="search" name="q" value="{{ request()->routeIs('admin.search') ? request('q') : '' }}" class="form-control rounded-5 ps-5" placeholder="{{ __('Search hosts, events, references') }}" aria-label="{{ __('Search') }}">
-                        </form>
+                    <div class="app-header-start d-none d-md-flex ms-2 flex-grow-1">
+                        @include('layouts.partials.app-header-search', ['recordSearchUrl' => route('admin.search')])
                     </div>
-                    <div class="app-header-end">
-                        <div class="px-lg-3 px-2 ps-0 d-flex align-items-center">
+                    <div class="app-header-end emca-header-end">
+                        {{-- Phone: search + alerts + account. Clock / locale / theme from md/lg up. --}}
+                        <div class="d-md-none px-1 ps-0 d-flex align-items-center emca-header-search-wrap emca-header-search-wrap--compact">
+                            @include('layouts.partials.app-header-search', ['recordSearchUrl' => route('admin.search')])
+                        </div>
+                        @include('layouts.partials.app-header-clock')
+                        <div class="px-lg-3 px-2 ps-0 d-none d-lg-flex align-items-center">
                             <x-locale-switcher tone="dashboard" />
                         </div>
-                        <div class="px-lg-2 px-1 d-flex align-items-center">
+                        <div class="px-lg-2 px-1 d-none d-lg-flex align-items-center">
                             <div class="dropdown">
                                 <button class="btn btn-icon btn-white waves-effect waves-light position-relative" id="ld-theme" type="button" data-bs-auto-close="outside" aria-expanded="false" data-bs-toggle="dropdown" aria-label="{{ __('Theme') }}">
                                     <i class="fi fi-rr-brightness scale-1x theme-icon-active"></i>
@@ -61,21 +61,20 @@
                                 </ul>
                             </div>
                         </div>
-                        <div class="vr my-3"></div>
-                        <div class="d-flex align-items-center gap-2 px-lg-3 px-2">
+                        <div class="vr my-3 d-none d-lg-flex"></div>
+                        <div class="d-flex align-items-center gap-1 gap-lg-2 px-1 px-lg-3 flex-shrink-0">
                             <a href="{{ route('demos.index') }}" class="btn btn-icon btn-white waves-effect waves-light position-relative" aria-label="{{ __('Demo requests') }}" data-emca-sync="demo-inbox">
                                 <i class="fi fi-rr-envelope"></i>
                                 @if ($adminNewDemos > 0)
-                                    <span class="position-absolute top-0 end-0 p-1 mt-1 me-1 bg-primary border border-3 border-light rounded-circle">
-                                        <span class="visually-hidden">{{ __('New demo requests') }}</span>
-                                    </span>
+                                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary emca-header-badge" data-emca-demo-count>{{ $adminNewDemos > 99 ? '99+' : $adminNewDemos }}</span>
+                                    <span class="visually-hidden">{{ __('New demo requests') }}</span>
                                 @endif
                             </a>
                             <div class="dropdown text-end" data-emca-sync="top-up-alerts">
                                 <button type="button" class="btn btn-icon btn-white waves-effect waves-light position-relative" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="{{ __('Notifications') }}">
                                     <i class="fi fi-rr-bell"></i>
                                     @if ($adminPendingTopUpCount > 0)
-                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary emca-header-badge">{{ $adminPendingTopUpCount > 99 ? '99+' : $adminPendingTopUpCount }}</span>
+                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary emca-header-badge" data-emca-topup-count>{{ $adminPendingTopUpCount > 99 ? '99+' : $adminPendingTopUpCount }}</span>
                                     @endif
                                 </button>
                                 <div class="dropdown-menu dropdown-menu-lg-end p-0 w-300px mt-2">
@@ -108,13 +107,13 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="vr my-3"></div>
+                        <div class="vr my-3 d-none d-lg-flex"></div>
                         @hasSection('sidebar-panel')
-                            <button type="button" class="btn btn-primary ms-2 btn-icon btn-sm sidebar-panel-toggler" aria-label="{{ __('Summary') }}">
+                            <button type="button" class="btn btn-primary ms-1 ms-lg-2 btn-icon btn-sm sidebar-panel-toggler flex-shrink-0" aria-label="{{ __('Summary') }}">
                                 <i class="fi fi-rr-bars-sort"></i>
                             </button>
                         @endif
-                        <div class="dropdown text-end ms-sm-3 ms-2 ms-lg-4">
+                        <div class="dropdown text-end ms-1 ms-sm-2 ms-lg-4 flex-shrink-0">
                             <a href="#" class="d-flex align-items-center py-2" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
                                 <div class="text-end me-2 d-none d-lg-inline-block">
                                     <div class="fw-bold text-dark">{{ $adminUser->name }}</div>
@@ -139,6 +138,7 @@
                                 <li>
                                     <div class="dropdown-divider my-1"></div>
                                 </li>
+                                @include('layouts.partials.app-header-account-extras')
                                 <li>
                                     <a class="dropdown-item d-flex align-items-center gap-2" href="{{ route('admin.dashboard') }}">
                                         <i class="fi fi-rr-apps scale-1x"></i> {{ __('Overview') }}
@@ -158,9 +158,7 @@
                                     <div class="dropdown-divider my-1"></div>
                                 </li>
                                 <li>
-                                    <button class="dropdown-item d-flex align-items-center gap-2 text-danger" type="button" data-bs-toggle="modal" data-bs-target="#logoutConfirmationModal">
-                                        <i class="fi fi-sr-exit scale-1x"></i> {{ __('Sign out') }}
-                                    </button>
+                                    @include('layouts.partials.sign-out-form')
                                 </li>
                             </ul>
                         </div>
@@ -225,12 +223,12 @@
         </div>
 
         <div data-emca-region="modals">
-            @include('layouts.partials.logout-modal')
             @include('admin.users.create-modal')
             @stack('modals')
         </div>
         @include('layouts.partials.admin-scripts')
         <script src="{{ asset('admin/assets/js/emca-admin.js') }}?v={{ filemtime(public_path('admin/assets/js/emca-admin.js')) }}"></script>
+        <script src="{{ asset('admin/assets/js/emca-header.js') }}?v={{ filemtime(public_path('admin/assets/js/emca-header.js')) }}"></script>
         <script src="{{ asset('admin/assets/js/emca-back-to-top.js') }}?v={{ filemtime(public_path('admin/assets/js/emca-back-to-top.js')) }}"></script>
         @include('layouts.partials.ajax-script')
         <div data-emca-region="scripts">

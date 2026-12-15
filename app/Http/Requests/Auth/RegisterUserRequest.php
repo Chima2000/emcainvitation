@@ -37,6 +37,17 @@ class RegisterUserRequest extends FormRequest
             'phone' => ['required', 'string', new TanzanianPhoneNumber(PhoneInput::Registration), Rule::unique('users', 'phone')],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'password' => ['required', 'confirmed', Password::defaults()],
+            'terms' => ['accepted'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'terms.accepted' => __('Please read and accept the terms and conditions.'),
         ];
     }
 }

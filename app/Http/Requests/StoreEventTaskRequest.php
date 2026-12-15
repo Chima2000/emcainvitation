@@ -37,10 +37,11 @@ class StoreEventTaskRequest extends FormRequest
 
     protected function failedValidation(Validator $validator): void
     {
-        $redirect = $this->getRedirectUrl();
-
         throw (new ValidationException($validator))
             ->errorBag($this->errorBag)
-            ->redirectTo(str_contains($redirect, '#') ? $redirect : $redirect.'#tasks');
+            ->redirectTo(route('events.tasks.index', [
+                'event' => $this->route('event'),
+                'modal' => 'add',
+            ]));
     }
 }

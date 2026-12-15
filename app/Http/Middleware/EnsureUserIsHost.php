@@ -9,11 +9,15 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsureUserIsHost
 {
     /**
+     * Host area gate. Super admins stay on admin routes — they do not enter host workspaces.
+     *
      * @param  Closure(Request): Response  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->user()?->isSuperAdmin()) {
+        $user = $request->user();
+
+        if ($user?->isSuperAdmin()) {
             return redirect()->route('admin.dashboard');
         }
 

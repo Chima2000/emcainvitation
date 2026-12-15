@@ -268,8 +268,9 @@ test('the event creation modal shows a live card preview and readonly host profi
     $response = $this->get(route('dashboard'));
     $html = $response->getContent();
 
-    expect(strpos($html, 'id="create-event-status"'))
-        ->toBeGreaterThan(strpos($html, 'id="create-event-is_public"'));
+    expect(strpos($html, 'name="intent"'))
+        ->toBeGreaterThan(strpos($html, 'id="create-event-is_public"'))
+        ->and(strpos($html, 'id="create-event-status"'))->toBeFalse();
 });
 
 test('creating an event uses the host profile name and saves selected dress code colors', function () {
@@ -283,7 +284,7 @@ test('creating an event uses the host profile name and saves selected dress code
         ]));
     $event = $host->events()->sole();
 
-    $response->assertRedirect(route('events.show', $event));
+    $response->assertRedirect(route('events.guests.index', ['event' => $event, 'modal' => 'add']));
     $this->assertDatabaseHas('events', [
         'id' => $event->id,
         'host_name' => 'Neema Mushi',
@@ -310,7 +311,7 @@ test('a host can choose an organization name for the invitation', function () {
         ]));
     $event = $host->events()->sole();
 
-    $response->assertRedirect(route('events.show', $event));
+    $response->assertRedirect(route('events.guests.index', ['event' => $event, 'modal' => 'add']));
     $this->assertDatabaseHas('events', [
         'id' => $event->id,
         'host_name' => 'Upendo Foundation',
@@ -425,7 +426,7 @@ test('the event date calendar starts at the beginning of today', function () {
     $event = Event::factory()->for($host)->create();
 
     $this->actingAs($host)
-        ->get(route('events.edit', $event))
+        ->get(route('events.design.edit', $event))
         ->assertOk()
         ->assertSee('min="'.now()->timezone(config('app.timezone'))->format('Y-m-d\T00:00').'"', false);
 });

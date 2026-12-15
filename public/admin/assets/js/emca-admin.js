@@ -212,42 +212,5 @@
         });
     });
 
-    const confirmModal = () => document.getElementById('emcaConfirmModal');
-    let pendingForm = null;
-
-    document.addEventListener('submit', (event) => {
-        const form = event.target;
-
-        if (!(form instanceof HTMLFormElement) || !form.dataset.emcaConfirm || form.dataset.emcaConfirmed === '1') {
-            return;
-        }
-
-        const modal = confirmModal();
-
-        if (!modal || !window.bootstrap?.Modal) {
-            if (!window.confirm(form.dataset.emcaConfirm)) {
-                event.preventDefault();
-            }
-
-            return;
-        }
-
-        event.preventDefault();
-        pendingForm = form;
-        modal.querySelector('[data-emca-confirm-message]').textContent = form.dataset.emcaConfirm;
-        window.bootstrap.Modal.getOrCreateInstance(modal).show();
-    });
-
-    document.addEventListener('click', (event) => {
-        if (!event.target.closest('[data-emca-confirm-accept]') || !pendingForm) {
-            return;
-        }
-
-        const form = pendingForm;
-        pendingForm = null;
-        window.bootstrap.Modal.getOrCreateInstance(confirmModal()).hide();
-        form.dataset.emcaConfirmed = '1';
-        form.requestSubmit();
-        delete form.dataset.emcaConfirmed;
-    });
+    // Confirmations (form[data-emca-confirm]) are handled by resources/js/emca-swal.js.
 })();

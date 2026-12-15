@@ -74,7 +74,7 @@ final class ChosenInvitationTemplate
             return null;
         }
 
-        $template = InvitationTemplate::query()->find($templateId);
+        $template = InvitationTemplate::query()->catalog()->find($templateId);
 
         return $template instanceof InvitationTemplate ? $template : null;
     }

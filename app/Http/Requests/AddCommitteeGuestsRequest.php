@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\AuthorizesOwnedEvent;
+use App\Models\Committee;
 use App\Models\Event;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -11,6 +12,21 @@ use Illuminate\Validation\Rule;
 class AddCommitteeGuestsRequest extends FormRequest
 {
     use AuthorizesOwnedEvent;
+
+    public function getRedirectUrl(): string
+    {
+        $event = $this->route('event');
+        $committee = $this->route('committee');
+
+        if (! $event instanceof Event || ! $committee instanceof Committee) {
+            return parent::getRedirectUrl();
+        }
+
+        return route('events.committees.index', [
+            'event' => $event,
+            'edit' => $committee->getRouteKey(),
+        ]);
+    }
 
     protected function prepareForValidation(): void
     {

@@ -11,7 +11,7 @@
     <div class="card">
         <div class="card-header d-flex flex-wrap gap-3 align-items-center justify-content-between">
             <div class="emca-filter-pills">
-                <a href="{{ route('admin.events.index', request()->except(['when', 'page'])) }}" @class(['active' => ! $when])>{{ __('All') }}</a>
+                <a href="{{ route('admin.events.index', request()->except(['when', 'page'])) }}" @class(['active' => ! $when && ! $status])>{{ __('All') }}</a>
                 <a href="{{ route('admin.events.index', [...request()->except('page'), 'when' => 'upcoming']) }}" @class(['active' => $when === 'upcoming'])>{{ __('Upcoming') }}</a>
                 <a href="{{ route('admin.events.index', [...request()->except('page'), 'when' => 'past']) }}" @class(['active' => $when === 'past'])>{{ __('Past') }}</a>
             </div>
@@ -23,6 +23,12 @@
                     <option value="">{{ __('Any status') }}</option>
                     @foreach ($statuses as $statusCase)
                         <option value="{{ $statusCase->value }}" @selected($status === $statusCase)>{{ $statusCase->label() }}</option>
+                    @endforeach
+                </select>
+                <select name="payment_status" class="form-select form-select-sm w-auto" aria-label="{{ __('Payment') }}" onchange="this.form.requestSubmit()">
+                    <option value="">{{ __('Any payment') }}</option>
+                    @foreach ($paymentStatuses as $paymentCase)
+                        <option value="{{ $paymentCase->value }}" @selected($paymentStatus === $paymentCase)>{{ $paymentCase->label() }}</option>
                     @endforeach
                 </select>
                 <input type="search" name="q" value="{{ request('q') }}" class="form-control form-control-sm w-auto" placeholder="{{ __('Title, venue or host') }}" aria-label="{{ __('Search events') }}">
@@ -39,6 +45,7 @@
                         <th class="text-center">{{ __('Guests') }}</th>
                         <th class="text-center">{{ __('Checked in') }}</th>
                         <th>{{ __('Package') }}</th>
+                        <th>{{ __('Payment') }}</th>
                         <th>{{ __('Status') }}</th>
                     </tr>
                 </thead>
@@ -68,10 +75,24 @@
                                     <span class="text-body text-sm">{{ __('Pay as you go') }}</span>
                                 @endif
                             </td>
-                            <td><span class="badge bg-light text-dark">{{ $event->status->label() }}</span></td>
+                            <td>
+                                @if ($event->payment_status)
+                                    <span class="badge bg-light text-dark border">{{ $event->payment_status->label() }}</span>
+                                @else
+                                    <span class="text-body">—</span>
+                                @endif
+                            </td>
+                            <td>
+                                <span @class([
+                                    'badge',
+                                    'bg-warning-subtle text-warning' => $event->status === \App\EventStatus::PendingReview,
+                                    'bg-success-subtle text-success' => $event->status === \App\EventStatus::Published,
+                                    'bg-light text-dark' => ! in_array($event->status, [\App\EventStatus::PendingReview, \App\EventStatus::Published], true),
+                                ])>{{ $event->status->label() }}</span>
+                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7"><div class="emca-empty">{{ __('No events match this view.') }}</div></td></tr>
+                        <tr><td colspan="8"><div class="emca-empty">{{ __('No events match this view.') }}</div></td></tr>
                     @endforelse
                 </tbody>
             </table>

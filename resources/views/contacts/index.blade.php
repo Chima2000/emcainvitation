@@ -5,6 +5,10 @@
 @section('subheading', __('People you can add to any event. Saving a guest also keeps them here.'))
 
 @section('content')
+    @if (session('status'))
+        <div class="alert alert-success" role="status">{{ session('status') }}</div>
+    @endif
+
     <div class="row g-3">
         <div class="col-lg-5">
             <div class="card">
@@ -30,19 +34,39 @@
                     </form>
                 </div>
             </div>
+
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h2 class="card-title mb-0">{{ __('Import a CSV') }}</h2>
+                </div>
+                <div class="card-body">
+                    <p class="text-body">{{ __('Upload a list to fill your book quickly. Matching phone numbers update the saved contact.') }}</p>
+                    <p><a href="{{ route('contacts.template') }}">{{ __('Download the CSV template') }}</a></p>
+                    <form method="POST" action="{{ route('contacts.import') }}" enctype="multipart/form-data">
+                        @csrf
+                        <x-field name="file" label="{{ __('File') }}">
+                            <input id="file" name="file" type="file" accept=".csv,.txt" class="form-control" required>
+                        </x-field>
+                        <x-button>{{ __('Import contacts') }}</x-button>
+                    </form>
+                </div>
+            </div>
         </div>
-        <div class="col-lg-7">
+        <div class="col-lg-7 align-self-start">
             <div class="card">
                 <div class="card-header">
                     <h2 class="card-title mb-0">{{ __('Saved contacts') }}</h2>
                 </div>
-                <div class="card-body">
-                    <ul class="list-group list-group-flush">
+                <div class="card-body emca-fit-content">
+                    <ul class="list-group list-group-flush emca-fit-content">
                         @forelse ($contacts as $contact)
                             <li class="list-group-item px-0 d-flex justify-content-between gap-2">
                                 <span>
                                     <strong>{{ $contact->name }}</strong>
                                     <span class="text-body d-block">{{ $contact->phone }} {{ $contact->email }}</span>
+                                    @if ($contact->notes)
+                                        <span class="text-body d-block small">{{ $contact->notes }}</span>
+                                    @endif
                                 </span>
                                 <form method="POST" action="{{ route('contacts.destroy', $contact) }}">
                                     @csrf
@@ -54,17 +78,17 @@
                             <li class="list-group-item px-0 text-body">{{ __('No contacts yet. Add someone here, or add a guest on an event.') }}</li>
                         @endforelse
                     </ul>
-                    @if ($contacts->hasPages())
-                        <div class="d-flex justify-content-end gap-2 mt-3">
-                            @if ($contacts->previousPageUrl())
-                                <a class="btn btn-outline-secondary btn-sm" href="{{ $contacts->previousPageUrl() }}">{{ __('Previous') }}</a>
-                            @endif
-                            @if ($contacts->hasMorePages())
-                                <a class="btn btn-primary btn-sm" href="{{ $contacts->nextPageUrl() }}">{{ __('Next') }}</a>
-                            @endif
-                        </div>
-                    @endif
                 </div>
+                @if ($contacts->hasPages())
+                    <div class="card-footer d-flex justify-content-end gap-2">
+                        @if ($contacts->previousPageUrl())
+                            <a class="btn btn-outline-secondary btn-sm" href="{{ $contacts->previousPageUrl() }}">{{ __('Previous') }}</a>
+                        @endif
+                        @if ($contacts->hasMorePages())
+                            <a class="btn btn-primary btn-sm" href="{{ $contacts->nextPageUrl() }}">{{ __('Next') }}</a>
+                        @endif
+                    </div>
+                @endif
             </div>
         </div>
     </div>

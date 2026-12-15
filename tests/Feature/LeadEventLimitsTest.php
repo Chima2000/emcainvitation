@@ -64,31 +64,23 @@ test('a lead can save card wording but not a custom colour or a paid template', 
     $this->actingAs($lead)
         ->get(route('events.design.edit', $event))
         ->assertOk()
-        ->assertSee(__('Custom colours, fonts and your own picture open after you become a host.'))
+        ->assertSee(__('This stays locked during a trial'))
         ->assertDontSee('name="paper"', false)
         ->assertSee('disabled', false);
 
     $this->actingAs($lead)
-        ->put(route('events.design.update', $event), [
-            'invitation_template_id' => $paid->id,
+        ->put(route('events.design.update', $event), invitationDesignForm($event, $paid, [
             'headline' => 'Karibu',
-            'paper' => '#000000',
-            'ink' => '#111111',
-            'accent' => '#222222',
-            'font' => 'playfair',
-            'layout' => 'classic',
-        ])
+        ]))
         ->assertSessionHasErrors('invitation_template_id');
 
     expect($event->refresh()->invitation_template_id)->toBe($free->id)
         ->and($event->card_design)->toBeNull();
 
     $this->actingAs($lead)
-        ->put(route('events.design.update', $event), [
-            'invitation_template_id' => $free->id,
+        ->put(route('events.design.update', $event), invitationDesignForm($event, $free, [
             'headline' => 'Karibu',
-            'paper' => '#000000',
-        ])
+        ]))
         ->assertSessionHasNoErrors();
 
     expect($event->refresh()->headline)->toBe('Karibu')
@@ -102,12 +94,12 @@ test('a lead cannot add an eleventh guest', function () {
     Guest::factory()->for($event)->count(10)->create();
 
     $this->actingAs($lead)
-        ->from(route('events.show', $event))
+        ->from(route('events.guests.index', $event))
         ->post(route('events.guests.store', $event), [
             'name' => 'Extra Guest',
             'party_size' => 1,
         ])
-        ->assertRedirect(route('events.show', $event))
+        ->assertRedirect(route('events.guests.index', $event))
         ->assertSessionHasErrors('name');
 
     expect($event->guests()->count())->toBe(10);
@@ -115,5 +107,6 @@ test('a lead cannot add an eleventh guest', function () {
     $this->actingAs($lead)
         ->get(route('events.show', $event))
         ->assertOk()
-        ->assertDontSee(__('Add guest'), false);
+        ->assertSee(__('Open guests'))
+        ->assertDontSee(__('Add a guest'));
 });

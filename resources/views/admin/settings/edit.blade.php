@@ -10,7 +10,14 @@
 
 @php
     $testErrors = $errors->getBag('testSms');
-    $placeholders = ['{code}' => __('the 6-digit code'), '{minutes}' => __('minutes before it expires'), '{app}' => config('app.name'), '{name}' => __('the person\'s name')];
+    $placeholders = [
+        '{code}' => __('the 6-digit code'),
+        '{minutes}' => __('minutes before it expires'),
+        '{app}' => config('app.name'),
+        '{name}' => __('the person\'s name'),
+        '{password}' => __('the temporary password'),
+        '{link}' => __('the sign-in link'),
+    ];
 @endphp
 
 @section('content')
@@ -23,7 +30,7 @@
                     <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
                         <div>
                             <h6 class="card-title mb-1">{{ __('SMS gateway') }}</h6>
-                            <small class="text-body">{{ __('Used for registration codes and password reset codes.') }}</small>
+                            <small class="text-body">{{ __('Used for registration codes, password reset codes, and host onboarding.') }}</small>
                         </div>
                         @if ($sms['configured'])
                             <span class="badge bg-success-subtle text-success">{{ __('Ready to send') }}</span>
@@ -113,10 +120,16 @@
                             <textarea class="form-control @error('registration_message') is-invalid @enderror" id="registration_message" name="registration_message" rows="3" maxlength="320" required>{{ old('registration_message', $registrationMessage) }}</textarea>
                             @error('registration_message')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
-                        <div>
+                        <div class="mb-3">
                             <label class="form-label" for="password_reset_message">{{ __('Password reset code message') }}</label>
                             <textarea class="form-control @error('password_reset_message') is-invalid @enderror" id="password_reset_message" name="password_reset_message" rows="3" maxlength="320" required>{{ old('password_reset_message', $passwordResetMessage) }}</textarea>
                             @error('password_reset_message')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div>
+                            <label class="form-label" for="host_onboard_message">{{ __('Host onboarding message') }}</label>
+                            <textarea class="form-control @error('host_onboard_message') is-invalid @enderror" id="host_onboard_message" name="host_onboard_message" rows="3" maxlength="480" required>{{ old('host_onboard_message', $hostOnboardMessage) }}</textarea>
+                            <small class="form-text">{{ __('Sent when an admin creates a host account. Include {password} and {link}.') }}</small>
+                            @error('host_onboard_message')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                     </div>
                     <div class="card-footer d-flex justify-content-end">
@@ -211,6 +224,7 @@
                     <ul class="emca-check-list mb-0">
                         <li>{{ __('A code to confirm the phone number when a host registers.') }}</li>
                         <li>{{ __('A code to set a new password from the sign-in page.') }}</li>
+                        <li>{{ __('A temporary password and sign-in link when an admin onboards a host.') }}</li>
                         <li>{{ __('Guest invitations, reminders and thank-you messages, sent in the background with automatic retries.') }}</li>
                         <li>{{ __('The gateway password is stored encrypted and is never shown again.') }}</li>
                     </ul>

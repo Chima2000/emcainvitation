@@ -18,8 +18,33 @@ return [
 
     'event_statuses' => [
         'draft' => 'Draft',
+        'pending_payment' => 'Waiting for payment',
+        'pending_review' => 'Pending review (legacy)',
         'published' => 'Published',
         'completed' => 'Completed',
+        'cancelled' => 'Cancelled',
+        'archived' => 'Archived',
+    ],
+
+    'payment_statuses' => [
+        'unpaid' => 'Unpaid',
+        'pending' => 'Payment pending',
+        'paid' => 'Paid',
+        'failed' => 'Payment failed',
+        'refunded' => 'Refunded',
+    ],
+
+    'payment_intent_statuses' => [
+        'pending' => 'Pending',
+        'processing' => 'Processing',
+        'paid' => 'Paid',
+        'failed' => 'Failed',
+        'cancelled' => 'Cancelled',
+    ],
+
+    'payment_intent_purposes' => [
+        'wallet_top_up' => 'Wallet top-up',
+        'package_purchase' => 'Package purchase',
     ],
 
     'genders' => [
@@ -88,6 +113,19 @@ return [
         'expense' => 'Expense',
     ],
 
+    'committee_roles' => [
+        'chair' => 'Chairperson',
+        'secretary' => 'Secretary',
+        'treasurer' => 'Treasurer',
+        'member' => 'Member',
+    ],
+
+    'meeting_attendance' => [
+        'present' => 'Present',
+        'absent' => 'Absent',
+        'excused' => 'Excused',
+    ],
+
     'wallet_entries' => [
         'top_up' => 'Top-up',
         'package_purchase' => 'Package purchase',
@@ -147,6 +185,32 @@ return [
         'sms' => 'Sending the invitation by SMS.',
         'reminder' => 'A nudge to guests who have not replied yet.',
         'thank_you' => 'A thank-you after the event to guests who came.',
+    ],
+
+    'activity_actions' => [
+        'event' => [
+            'created' => 'Created event',
+            'updated' => 'Updated event',
+            'published' => 'Published event',
+            'cancelled' => 'Cancelled event',
+            'archived' => 'Archived event',
+        ],
+        'guest' => [
+            'created' => 'Added guest',
+            'updated' => 'Updated guest',
+            'deleted' => 'Removed guest',
+            'imported' => 'Imported guests',
+            'checked_in' => 'Checked in guest',
+        ],
+        'messages' => [
+            'sent' => 'Prepared guest messages',
+        ],
+        'package' => [
+            'purchased' => 'Purchased package',
+        ],
+        'moderation' => [
+            'blocked' => 'Publish blocked by content check',
+        ],
     ],
 
 ];

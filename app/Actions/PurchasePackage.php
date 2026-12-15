@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Models\Event;
 use App\Models\Package;
+use App\PaymentStatus;
 use App\WalletEntryType;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -53,6 +54,7 @@ class PurchasePackage
                 'package_includes_thanks' => $package->includes_thanks,
                 'package_price_paid' => $package->price,
                 'package_purchased_at' => now(),
+                'payment_status' => PaymentStatus::Paid,
             ])->save();
 
             $event->setRawAttributes($lockedEvent->getAttributes(), true);

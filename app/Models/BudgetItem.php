@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\BudgetKind;
+use App\Models\Concerns\HasPublicId;
 use Database\Factories\BudgetItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,6 +15,8 @@ class BudgetItem extends Model
 {
     /** @use HasFactory<BudgetItemFactory> */
     use HasFactory;
+
+    use HasPublicId;
 
     /**
      * @return array<string, string>

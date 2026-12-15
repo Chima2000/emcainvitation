@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Actions\DispatchGuestMessages;
+use App\Actions\IssueGuestPass;
+use App\Actions\RecordActivity;
 use App\BudgetKind;
 use App\EventStatus;
 use App\Http\Controllers\Concerns\ManagesOwnedEvent;
@@ -11,16 +13,21 @@ use App\Http\Requests\UpdateEventRequest;
 use App\MessageChannel;
 use App\MessagePurpose;
 use App\Models\Event;
-use App\Models\EventCategory;
 use App\Models\InvitationTemplate;
 use App\Models\Package;
-use App\PledgeStatus;
 use App\RsvpStatus;
+use App\Support\CardTextSlots;
 use App\Support\ChosenInvitationTemplate;
+use App\Support\CsvSafe;
+use App\Support\EventAnalytics;
+use App\Support\EventModules;
+use App\Support\EventScheduleChangeNotice;
+use App\Support\EventStatusTransition;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EventController extends Controller
 {
@@ -60,53 +67,94 @@ class EventController extends Controller
         ]));
     }
 
-    public function store(StoreEventRequest $request, ChosenInvitationTemplate $chosenInvitationTemplate): RedirectResponse
-    {
+    public function store(
+        StoreEventRequest $request,
+        ChosenInvitationTemplate $chosenInvitationTemplate,
+        IssueGuestPass $issueGuestPass,
+        RecordActivity $recordActivity,
+    ): RedirectResponse {
         $chosenInvitationTemplate->forget($request);
         $lead = $request->user()->isLead();
+        $intent = $request->input('intent', 'draft') === 'submit' ? 'submit' : 'draft';
+        $status = $lead
+            ? EventStatus::Draft
+            : (new Event)->statusForHostSave($intent);
 
-        $event = $request->user()->events()->create([
-            ...$request->safe()->except(['is_public', 'organization_name']),
+        $attributes = [
+            ...$request->safe()->except([
+                'is_public',
+                'organization_name',
+                'text_slots',
+                'status',
+                'intent',
+                'enabled_modules',
+                'cover',
+                'draft_guests',
+            ]),
             'is_public' => $lead ? false : $request->boolean('is_public'),
-            'status' => $lead ? EventStatus::Draft : ($request->enum('status', EventStatus::class) ?? EventStatus::Draft),
-        ]);
+            'status' => $status,
+            'starts_at' => $request->date('event_date'),
+            'timezone' => $request->input('timezone') ?: config('events.default_timezone', 'Africa/Dar_es_Salaam'),
+            'allow_plus_ones' => $request->boolean('allow_plus_ones', true),
+            'meal_preferences_enabled' => $request->boolean('meal_preferences_enabled'),
+            'enabled_modules' => EventModules::fromRequest($request->input('enabled_modules')),
+        ];
+
+        if ($request->hasFile('cover')) {
+            $attributes['cover_path'] = $request->file('cover')->store('event-covers', 'public');
+        }
+
+        if (! $lead) {
+            $textSlots = $request->validated('text_slots');
+            $template = InvitationTemplate::query()->find($request->validated('invitation_template_id'));
+
+            if (is_array($textSlots)
+                && $textSlots !== []
+                && ! CardTextSlots::matches($textSlots, $template?->textSlots())
+            ) {
+                $attributes['card_design'] = ['text_slots' => $textSlots];
+            }
+        }
+
+        $event = $request->user()->events()->create($attributes);
+
+        foreach ($request->validated('draft_guests') ?? [] as $draftGuest) {
+            if ($event->trialGuestsRemaining() === 0) {
+                break;
+            }
+
+            $guest = $issueGuestPass->handle($event, [
+                'name' => $draftGuest['name'],
+                'phone' => $draftGuest['phone'] ?? null,
+            ]);
+            $guest->forceFill(['is_vip' => (bool) ($draftGuest['is_vip'] ?? false)])->save();
+        }
+
+        $recordActivity->handle(
+            $request->user(),
+            $status === EventStatus::Published ? 'event.published' : 'event.created',
+            $event,
+            ['intent' => $intent, 'status' => $status->value],
+            $event,
+        );
+
+        $message = $status === EventStatus::Published
+            ? __('Event published. Add your guests here, then open Edit invitation when you want to refine the card.')
+            : __('Event created. Add your guests here, then open Edit invitation when you want to refine the card.');
 
         return redirect()
-            ->route('events.show', $event)
-            ->with('status', __('Event created. Add guests when you are ready to invite them.'));
+            ->route('events.guests.index', ['event' => $event, 'modal' => 'add'])
+            ->with('status', $message);
     }
 
-    public function show(Request $request, Event $event, DispatchGuestMessages $dispatchGuestMessages): View
+    public function show(Request $request, Event $event): View
     {
         $this->ownedEvent($request, $event);
 
-        $search = str_replace(['%', '_'], ['\\%', '\\_'], $request->string('q')->trim()->toString());
-
-        $guests = $event->guests()
-            ->when($search !== '', function ($query) use ($search): void {
-                $query->where(function ($inner) use ($search): void {
-                    $inner->where('name', 'like', "%{$search}%")
-                        ->orWhere('serial', 'like', "%{$search}%")
-                        ->orWhere('phone', 'like', "%{$search}%");
-                });
-            })
-            ->latest()
-            ->get();
-
         $event->load([
             'template',
-            'pledges' => fn ($query) => $query->with('guest')->latest(),
-            'budgetItems' => fn ($query) => $query->with('committee')->latest(),
-            'committees.leader',
-            'committees.guests',
-            'tasks' => fn ($query) => $query->orderBy('due_on'),
-            'vendors' => fn ($query) => $query->latest(),
+            'package',
         ]);
-
-        $event->setRelation(
-            'messages',
-            $event->messages()->with('guest')->latest()->limit(15)->get(),
-        );
 
         $event->loadCount([
             'guests',
@@ -116,20 +164,84 @@ class EventController extends Controller
             'guests as checked_in_count' => fn ($query) => $query->whereNotNull('checked_in_at'),
         ]);
 
+        $headcount = (int) $event->guests()->where('rsvp_status', RsvpStatus::Attending)->sum('party_size');
+
         return view('events.show', [
             'event' => $event,
-            'guests' => $guests,
-            'committeeGuests' => $event->guests()->orderBy('name')->get(['id', 'name', 'phone', 'gender']),
-            'recentCheckIns' => $event->guests()->whereNotNull('checked_in_at')->latest('checked_in_at')->get(['name', 'serial', 'checked_in_at']),
-            'income' => (int) $event->budgetItems->where('kind', BudgetKind::Income)->sum('amount'),
-            'expense' => (int) $event->budgetItems->where('kind', BudgetKind::Expense)->sum('amount'),
-            'receivedPledges' => (int) $event->pledges->where('status', PledgeStatus::Received)->sum('amount'),
-            'headcount' => (int) $event->guests()->where('rsvp_status', RsvpStatus::Attending)->sum('party_size'),
+            'income' => (int) $event->budgetItems()->where('kind', BudgetKind::Income)->sum('amount'),
+            'expense' => (int) $event->budgetItems()->where('kind', BudgetKind::Expense)->sum('amount'),
+            'headcount' => $headcount,
+        ]);
+    }
+
+    public function analytics(Request $request, Event $event): View
+    {
+        $this->ownedEvent($request, $event);
+
+        $event->loadCount([
+            'guests',
+            'guests as attending_count' => fn ($query) => $query->where('rsvp_status', RsvpStatus::Attending),
+            'guests as declined_count' => fn ($query) => $query->where('rsvp_status', RsvpStatus::Declined),
+            'guests as pending_count' => fn ($query) => $query->where('rsvp_status', RsvpStatus::Pending),
+            'guests as checked_in_count' => fn ($query) => $query->whereNotNull('checked_in_at'),
+            'guests as vip_count' => fn ($query) => $query->where('is_vip', true),
+            'guests as sent_count' => fn ($query) => $query->whereNotNull('sent_at'),
+            'guests as opened_count' => fn ($query) => $query->whereNotNull('opened_at'),
+            'guests as meals_answered_count' => fn ($query) => $query
+                ->whereNotNull('meal_preference')
+                ->where('meal_preference', '!=', ''),
+        ]);
+
+        $headcount = (int) $event->guests()->where('rsvp_status', RsvpStatus::Attending)->sum('party_size');
+
+        return view('events.analytics', [
+            'event' => $event,
+            'analytics' => EventAnalytics::for($event, $headcount),
+        ]);
+    }
+
+    public function billing(Request $request, Event $event, DispatchGuestMessages $dispatchGuestMessages): View
+    {
+        $this->ownedEvent($request, $event);
+
+        $event->loadMissing('package');
+
+        return view('events.billing', [
+            'event' => $event,
             'billing' => $this->billingSummary($request, $event, $dispatchGuestMessages),
-            'contacts' => $request->user()->contacts()->get(['id', 'name', 'phone', 'email', 'gender']),
-            'guestGroups' => $event->guestGroups()->with('guests:id,name')->get(),
-            'openPledgeTotal' => (int) $event->pledges->where('status', PledgeStatus::Pending)->sum('amount'),
-            'openPledgeCount' => $event->pledges->where('status', PledgeStatus::Pending)->count(),
+        ]);
+    }
+
+    public function exportRsvp(Request $request, Event $event): StreamedResponse
+    {
+        $this->ownedEvent($request, $event);
+
+        $filename = 'rsvp-'.$event->public_id.'.csv';
+
+        return response()->streamDownload(function () use ($event): void {
+            $handle = fopen('php://output', 'w');
+            fputcsv($handle, ['Name', 'Phone', 'Email', 'VIP', 'RSVP', 'Party size', 'Table', 'Sent at', 'Opened at', 'Checked in at']);
+
+            $event->guests()->orderBy('name')->chunk(200, function ($guests) use ($handle): void {
+                foreach ($guests as $guest) {
+                    fputcsv($handle, [
+                        CsvSafe::cell($guest->name),
+                        CsvSafe::cell($guest->phone),
+                        CsvSafe::cell($guest->email),
+                        $guest->is_vip ? 'yes' : 'no',
+                        CsvSafe::cell($guest->rsvp_status?->value),
+                        CsvSafe::cell($guest->party_size),
+                        CsvSafe::cell($guest->table_name),
+                        CsvSafe::cell(optional($guest->sent_at)?->toIso8601String()),
+                        CsvSafe::cell(optional($guest->opened_at)?->toIso8601String()),
+                        CsvSafe::cell(optional($guest->checked_in_at)?->toIso8601String()),
+                    ]);
+                }
+            });
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv',
         ]);
     }
 
@@ -160,42 +272,78 @@ class EventController extends Controller
         ];
     }
 
-    public function edit(Request $request, Event $event): View
+    public function edit(Request $request, Event $event): RedirectResponse
     {
         $this->ownedEvent($request, $event);
 
-        return view('events.edit', [
-            'event' => $event,
-            'templates' => InvitationTemplate::query()->orderedForGallery()->get(),
-            'types' => EventCategory::options(),
-            'statuses' => EventStatus::cases(),
-        ]);
+        return redirect()->route('events.design.edit', $event);
     }
 
-    public function update(UpdateEventRequest $request, Event $event): RedirectResponse
+    public function update(UpdateEventRequest $request, Event $event, RecordActivity $recordActivity): RedirectResponse
     {
         $this->ownedEvent($request, $event);
 
+        $intent = $request->input('intent', 'draft') === 'submit' ? 'submit' : 'draft';
+        $status = $request->user()->isLead()
+            ? EventStatus::Draft
+            : $event->statusForHostSave($intent);
+
         $attributes = [
-            ...$request->safe()->except(['is_public', 'organization_name']),
+            ...$request->safe()->except([
+                'is_public',
+                'organization_name',
+                'status',
+                'intent',
+                'enabled_modules',
+                'cover',
+                'draft_guests',
+            ]),
             'is_public' => $request->boolean('is_public'),
+            'status' => $status,
+            'starts_at' => $request->date('event_date'),
+            'timezone' => $request->input('timezone') ?: config('events.default_timezone', 'Africa/Dar_es_Salaam'),
+            'allow_plus_ones' => $request->boolean('allow_plus_ones', true),
+            'meal_preferences_enabled' => $request->boolean('meal_preferences_enabled'),
+            'enabled_modules' => EventModules::fromRequest($request->input('enabled_modules')),
         ];
+
+        if ($request->hasFile('cover')) {
+            $attributes['cover_path'] = $request->file('cover')->store('event-covers', 'public');
+        }
 
         if ($request->user()->isLead()) {
             $attributes['is_public'] = false;
-            $attributes['status'] = EventStatus::Draft;
         }
+
+        $flagScheduleNotice = EventScheduleChangeNotice::shouldFlag($event, $attributes);
 
         $event->update($attributes);
 
+        if ($flagScheduleNotice) {
+            EventScheduleChangeNotice::mark($event->refresh());
+        }
+
+        $recordActivity->handle(
+            $request->user(),
+            $intent === 'submit' && $status === EventStatus::Published ? 'event.published' : 'event.updated',
+            $event,
+            ['intent' => $intent, 'status' => $status->value],
+            $event,
+        );
+
+        $message = $status === EventStatus::Published && $intent === 'submit'
+            ? __('Event published.')
+            : __('Event details saved.');
+
         return redirect()
             ->route('events.show', $event)
-            ->with('status', __('Event details saved.'));
+            ->with('status', $message);
     }
 
     public function reminder(Request $request, Event $event): RedirectResponse
     {
         $this->ownedEvent($request, $event);
+        $this->requireEventModule($event, 'messages');
 
         $validated = $request->validate([
             'reminder_days' => ['required', 'integer', 'min:1', 'max:14'],
@@ -208,16 +356,34 @@ class EventController extends Controller
         ]);
 
         return redirect()
-            ->route('events.show', $event)
-            ->withFragment('messages')
+            ->route('events.messages.index', $event)
             ->with('status', $enabled
                 ? __('Guests who have not replied get one reminder :days days before the event.', ['days' => $validated['reminder_days']])
                 : __('The automatic reminder is stopped.'));
     }
 
-    public function destroy(Request $request, Event $event): RedirectResponse
+    public function rotateRegistration(Request $request, Event $event): RedirectResponse
+    {
+        $this->ownedEvent($request, $event);
+        $event->rotateRegistrationToken();
+
+        return redirect()
+            ->route('events.guests.index', $event)
+            ->with('status', __('A new guest signup link is ready. The old link no longer works.'));
+    }
+
+    public function destroy(Request $request, Event $event, EventStatusTransition $transitions): RedirectResponse
     {
         abort_unless($request->user()?->can('delete', $event) ?? false, 404);
+
+        if ($event->archivesInsteadOfDeleting()) {
+            $transitions->apply($event, EventStatus::Archived);
+            $event->save();
+
+            return redirect()
+                ->route('events.index')
+                ->with('status', __('Event archived. Invitation links no longer work. Delete it again to remove it for good.'));
+        }
 
         $event->delete();
 

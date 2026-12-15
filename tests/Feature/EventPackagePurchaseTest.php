@@ -12,7 +12,7 @@ test('a host buys a package for an event from the wallet', function () {
 
     $this->actingAs($host)
         ->post(route('events.package.store', $event), ['package_id' => $package->id])
-        ->assertRedirect(route('events.show', $event))
+        ->assertRedirect(route('events.billing', $event))
         ->assertSessionHasNoErrors();
 
     $event->refresh();

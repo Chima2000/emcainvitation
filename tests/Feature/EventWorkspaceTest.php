@@ -27,7 +27,6 @@ test('an invalid new event stays in the popup', function () {
         ->assertSeeInOrder([
             '<optgroup label="Harusi na hatua muhimu">',
             '<option value="wedding"',
-            '<option value="muslim_wedding"',
             '</optgroup>',
             '<optgroup label="Imani na kumbukumbu">',
             '<option value="ramadan"',
@@ -50,12 +49,12 @@ test('the new event form stays blank while another event is open', function () {
         ->assertOk()
         ->assertSee('Harusi ya Neema');
 
-    preg_match('/<form method="POST" action="[^"]*" autocomplete="off" data-event-form data-event-preview-form[\s\S]*?<\/form>/', $page->getContent(), $matches);
+    preg_match('/<form method="POST" action="[^"]*"[^>]*data-event-form[^>]*data-event-preview-form[\s\S]*?<\/form>/', $page->getContent(), $matches);
 
     expect($matches[0] ?? '')
-        ->toContain('data-card-field="title" hidden')
-        ->toContain('data-card-field="when" hidden')
-        ->toContain('data-card-field="venue" hidden')
+        ->not->toBe('')
+        ->toContain('data-card-field="title"')
+        ->toContain('jp-card__is-placeholder')
         ->not->toContain('Harusi ya Neema')
         ->not->toContain('Serena Hotel Arusha')
         ->not->toContain('Juma Rashid')
@@ -65,10 +64,16 @@ test('the new event form stays blank while another event is open', function () {
 
     $this->actingAs($host)
         ->get(route('events.edit', $event))
+        ->assertRedirect(route('events.design.edit', $event));
+
+    $this->actingAs($host)
+        ->get(route('events.design.edit', $event))
         ->assertOk()
         ->assertSee('value="Harusi ya Neema"', false)
-        ->assertSee('data-card-field="title">Harusi ya Neema', false)
-        ->assertSee('data-card-field="venue">Serena Hotel Arusha', false)
+        ->assertSee('data-card-field="title"', false)
+        ->assertSee('Harusi ya Neema', false)
+        ->assertSee('data-card-field="venue"', false)
+        ->assertSee('Serena Hotel Arusha', false)
         ->assertSee('Karibu kwenye harusi');
 });
 
@@ -81,6 +86,7 @@ test('a failed new event keeps the details the host just typed', function () {
         ->post(route('events.store'), [
             'title' => 'Harusi mpya',
             'type' => 'wedding',
+            'intent' => 'submit',
             'venue' => '',
         ])
         ->assertOk()

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicId;
 use App\VendorStatus;
 use Database\Factories\VendorFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -14,6 +15,8 @@ class Vendor extends Model
 {
     /** @use HasFactory<VendorFactory> */
     use HasFactory;
+
+    use HasPublicId;
 
     /**
      * @return array<string, string>

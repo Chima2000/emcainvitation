@@ -1,3 +1,11 @@
+/* Site themes style bare p, h2 and div tags. The card always uses its own colours, fonts and sizes. */
+.jp-card :where(p, h2, div, span) {
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+}
+
 .jp-card {
     --jp-paper: #faf7f7;
     --jp-ink: #16171a;
@@ -54,22 +62,55 @@
     z-index: 2;
     display: flex;
     flex-direction: column;
-    gap: 0.85rem;
+    gap: 0.48rem;
     min-height: 34rem;
-    padding: 4.2rem 2.2rem 3.4rem;
+    padding: 3.4rem 1.85rem 2.6rem;
     text-align: center;
 }
 
-.emca-create-event-preview,
-.emca-create-event-preview .jp-card__body {
-    min-height: 28rem;
+.emca-create-event-preview:not(.jp-card--scene):not(.jp-card--placed) .jp-card__body,
+.emca-create-event-preview:not(.jp-card--scene):not(.jp-card--placed) {
+    min-height: 34rem;
+}
+
+.jp-card__is-placeholder {
+    opacity: 0.42;
+    color: color-mix(in srgb, var(--jp-ink, #16171a) 55%, transparent);
+    font-weight: 400;
+}
+
+.jp-card__invite,
+.jp-card__guest-titles,
+.jp-card__closing,
+.jp-card__contact {
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.28;
+}
+
+.jp-card__guest-titles {
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    font-size: 0.66rem;
+}
+
+.jp-card__closing {
+    font-style: italic;
+}
+
+.jp-card__contact {
+    font-size: 0.68rem;
+}
+
+.jp-card--sample .jp-card__body {
+    opacity: 0.55;
 }
 
 .jp-card__kicker {
     margin: 0;
     color: var(--jp-accent);
     font-family: 'Great Vibes', 'Brush Script MT', cursive;
-    font-size: 2.15rem;
+    font-size: 1.55rem;
     font-weight: 400;
     letter-spacing: 0;
     line-height: 1.1;
@@ -78,18 +119,18 @@
 
 .jp-card__hosts {
     margin: 0;
-    font-size: 1rem;
+    font-size: 0.84rem;
     font-weight: 500;
     letter-spacing: 0.01em;
-    line-height: 1.35;
+    line-height: 1.3;
     text-transform: none;
 }
 
 .jp-card__guest {
-    margin: 0.15rem auto 0;
+    margin: 0.1rem auto 0;
     max-width: 16rem;
     color: var(--jp-ink);
-    font-size: 1.05rem;
+    font-size: 0.88rem;
     font-weight: 700;
     letter-spacing: 0.04em;
 }
@@ -104,30 +145,30 @@
 }
 
 .jp-card__title {
-    margin: 0.2rem 0 0;
+    margin: 0.15rem 0 0;
     color: var(--jp-ink);
     font-family: var(--jp-font);
-    font-size: clamp(2rem, 4.4vw, 2.7rem);
+    font-size: clamp(1.4rem, 3.1vw, 1.9rem);
     font-weight: 500;
     line-height: 1.12;
     overflow-wrap: anywhere;
 }
 
 .jp-card__headline {
-    margin: 0.2rem 0 0;
+    margin: 0.15rem 0 0;
     color: var(--jp-accent);
     font-family: 'Great Vibes', 'Brush Script MT', cursive;
-    font-size: 1.7rem;
+    font-size: 1.2rem;
     font-weight: 400;
-    line-height: 1.25;
+    line-height: 1.2;
 }
 
 .jp-card__details {
     display: grid;
-    gap: 0.15rem;
-    font-size: 1.05rem;
+    gap: 0.1rem;
+    font-size: 0.84rem;
     font-weight: 600;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.02em;
 }
 
 .jp-card__dress-code-colors {
@@ -159,9 +200,9 @@
 
 .jp-card__message {
     font-family: 'Montserrat', 'Helvetica Neue', Arial, sans-serif;
-    font-size: 0.82rem;
+    font-size: 0.7rem;
     font-weight: 400;
-    line-height: 1.6;
+    line-height: 1.4;
     white-space: pre-line;
 }
 
@@ -185,7 +226,7 @@
 .jp-card__serial {
     margin: 0;
     font-family: 'Cormorant Garamond', Georgia, serif;
-    font-size: 0.95rem;
+    font-size: 0.78rem;
     letter-spacing: 0.18em;
 }
 
@@ -352,7 +393,7 @@
 }
 
 .jp-card--elegant .jp-card__title {
-    font-size: clamp(2.15rem, 4.6vw, 2.9rem);
+    font-size: clamp(1.5rem, 3.3vw, 2.05rem);
 }
 
 .jp-card--modern .jp-card__frame {
@@ -376,7 +417,7 @@
 
 .jp-card--modern .jp-card__kicker {
     align-self: flex-start;
-    font-size: 1.8rem;
+    font-size: 1.35rem;
 }
 
 .jp-card--modern .jp-card__guest {
@@ -417,9 +458,9 @@
 }
 
 .jp-card--compact .jp-card__body {
-    gap: 0.4rem;
+    gap: 0.28rem;
     min-height: 0;
-    padding: 2.4rem 1rem 2rem;
+    padding: 2rem 0.9rem 1.6rem;
 }
 
 .jp-card--compact .jp-card__bloom {
@@ -428,21 +469,31 @@
 }
 
 .jp-card--compact .jp-card__kicker {
-    font-size: 1.45rem;
+    font-size: 1.12rem;
 }
 
 .jp-card--compact .jp-card__title {
-    font-size: 1.25rem;
+    font-size: 1.05rem;
 }
 
 .jp-card--compact .jp-card__headline {
-    font-size: 1.15rem;
+    font-size: 0.95rem;
 }
 
 .jp-card--compact .jp-card__details,
 .jp-card--compact .jp-card__hosts,
-.jp-card--compact .jp-card__guest {
-    font-size: 0.78rem;
+.jp-card--compact .jp-card__guest,
+.jp-card--compact .jp-card__invite,
+.jp-card--compact .jp-card__message,
+.jp-card--compact .jp-card__closing {
+    font-size: 0.66rem;
+    line-height: 1.28;
+}
+
+.jp-card--compact .jp-card__guest-titles,
+.jp-card--compact .jp-card__contact {
+    font-size: 0.58rem;
+    line-height: 1.25;
 }
 
 .jp-card--compact.jp-card--minimal .jp-card__body {
@@ -460,9 +511,9 @@
     }
 
     .jp-card__body {
-        gap: 0.45rem;
+        gap: 0.3rem;
         min-height: 0;
-        padding: 2.6rem 1rem 2.2rem;
+        padding: 2.2rem 0.9rem 1.8rem;
     }
 
     .jp-card[style*="--jp-bg"] .jp-card__body,
@@ -471,33 +522,35 @@
     }
 
     .jp-card--compact.jp-card--has-photo .jp-card__title {
-        font-size: 1.4rem;
+        font-size: 1.15rem;
     }
 
     .jp-card__kicker {
-        font-size: 1.55rem;
+        font-size: 1.2rem;
     }
 
     .jp-card__title,
     .jp-card--elegant .jp-card__title,
     .jp-card--compact .jp-card__title {
-        font-size: 1.35rem;
+        font-size: 1.1rem;
     }
 
     .jp-card__headline,
     .jp-card--compact .jp-card__headline {
-        font-size: 1.2rem;
+        font-size: 0.95rem;
     }
 
     .jp-card__hosts,
     .jp-card__guest,
     .jp-card__details,
     .jp-card__message,
+    .jp-card__invite,
+    .jp-card__closing,
     .jp-card__serial,
     .jp-card--compact .jp-card__details,
     .jp-card--compact .jp-card__hosts {
-        font-size: 0.75rem;
-        line-height: 1.4;
+        font-size: 0.64rem;
+        line-height: 1.3;
     }
 
     .jp-card__qr {
@@ -630,6 +683,7 @@
     display: none;
 }
 
+.jp-card--scene-canva { --scene-pad: 16% 10% 18%; }
 .jp-card--scene-silk { --scene-pad: 16% 11% 28%; }
 .jp-card--scene-balloons { --scene-pad: 12% 10% 34%; }
 .jp-card--scene-gala { --scene-pad: 18% 8% 16%; }
@@ -845,4 +899,343 @@
     letter-spacing: 0;
     text-transform: none;
     text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+}
+
+.jp-card.jp-card--placed {
+    aspect-ratio: 9 / 14;
+    container-type: inline-size;
+    background-color: var(--jp-paper);
+}
+
+.jp-card--placed[style*='--jp-bg'] {
+    background-image: var(--jp-bg);
+    background-position: center;
+    background-size: cover;
+}
+
+.jp-card--placed .jp-card__frame,
+.jp-card--placed .jp-card__bloom {
+    display: none;
+}
+
+.jp-card--placed .jp-card__body,
+.jp-card--compact.jp-card--placed .jp-card__body,
+.jp-card--placed[style*='--jp-bg'] .jp-card__body,
+.jp-card--compact.jp-card--placed[style*='--jp-bg'] .jp-card__body {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    gap: 0;
+    justify-content: flex-start;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    background: none;
+}
+
+.jp-card--placed [data-card-slot] {
+    position: absolute;
+    z-index: 3;
+    box-sizing: border-box;
+    margin: 0;
+    max-width: none;
+}
+
+.jp-card--placed .jp-card__details,
+.jp-card--placed .jp-card__footer {
+    display: flex;
+    flex-direction: column;
+    align-items: inherit;
+    gap: 0.35rem;
+}
+
+.jp-card--placed .jp-card__footer {
+    align-items: center;
+}
+
+.jp-card--placed.is-editing [data-card-slot] {
+    cursor: move;
+    outline: 1px dashed color-mix(in srgb, var(--jp-accent) 55%, transparent);
+    outline-offset: 2px;
+    touch-action: none;
+}
+
+.jp-card--placed.is-editing [data-card-slot].is-active {
+    outline: 2px solid var(--jp-accent);
+    background: color-mix(in srgb, var(--jp-paper) 55%, transparent);
+}
+
+.jp-card--placed [data-card-slot][style*='height:'] {
+    overflow: hidden;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize {
+    position: absolute;
+    z-index: 4;
+    width: 0.85rem;
+    height: 0.85rem;
+    padding: 0;
+    border: 2px solid var(--jp-accent);
+    border-radius: 0.15rem;
+    background: var(--jp-paper, #fff);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--jp-ink, #111) 12%, transparent);
+    appearance: none;
+    touch-action: none;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--n {
+    top: -0.4rem;
+    left: 50%;
+    transform: translateX(-50%);
+    cursor: ns-resize;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--s {
+    bottom: -0.4rem;
+    left: 50%;
+    transform: translateX(-50%);
+    cursor: ns-resize;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--e {
+    top: 50%;
+    right: -0.4rem;
+    transform: translateY(-50%);
+    cursor: ew-resize;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--w {
+    top: 50%;
+    left: -0.4rem;
+    transform: translateY(-50%);
+    cursor: ew-resize;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--ne {
+    top: -0.4rem;
+    right: -0.4rem;
+    cursor: nesw-resize;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--nw {
+    top: -0.4rem;
+    left: -0.4rem;
+    cursor: nwse-resize;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--se {
+    right: -0.4rem;
+    bottom: -0.4rem;
+    cursor: nwse-resize;
+}
+
+.jp-card--placed.is-editing .jp-card__slot-resize--sw {
+    left: -0.4rem;
+    bottom: -0.4rem;
+    cursor: nesw-resize;
+}
+
+/* Wording order follows the printed card: names of inviters, a dotted divider, then the occasion. */
+.jp-card:not(.jp-card--scene):not(.jp-card--placed) .jp-card__message {
+    padding-top: 0.45rem;
+    border-top: 1px dotted color-mix(in srgb, var(--jp-accent) 70%, transparent);
+}
+
+.jp-card:not(.jp-card--scene):not(.jp-card--placed) .jp-card__guest:not([hidden]) + .jp-card__message {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.jp-card__hosts-group {
+    display: grid;
+    gap: 0.3rem;
+}
+
+.jp-card--scene .jp-card__hosts-group {
+    order: 4;
+}
+
+.jp-card__details .jp-card__closing,
+.jp-card__details .jp-card__contact {
+    margin-top: 0.3rem;
+    font-weight: 400;
+    letter-spacing: 0;
+}
+
+.jp-card__details .jp-card__closing + .jp-card__contact {
+    margin-top: 0;
+}
+
+.jp-card__hosted-by {
+    margin: 0;
+    font-size: 0.64rem;
+    line-height: 1.28;
+    letter-spacing: 0.02em;
+}
+
+.jp-card__details .jp-card__hosted-by {
+    margin-top: 0.45rem;
+}
+
+.jp-card--compact .jp-card__hosted-by {
+    font-size: 0.56rem;
+}
+
+/*
+ * Placed cards: every size is a share of the card's own width (cqi), so the host's preview and the
+ * guest's card look the same at any size. The card number and QR sit in a fixed spot at the bottom.
+ */
+.jp-card.jp-card--placed .jp-card__body {
+    text-shadow: 0 0 1cqi color-mix(in srgb, var(--jp-paper) 75%, transparent), 0 0 0.3cqi color-mix(in srgb, var(--jp-paper) 85%, transparent);
+}
+
+.jp-card.jp-card--placed .jp-card__kicker {
+    font-size: 6cqi;
+    line-height: 1.1;
+}
+
+.jp-card.jp-card--placed .jp-card__hosts-group {
+    gap: 1.2cqi;
+}
+
+.jp-card.jp-card--placed .jp-card__hosts {
+    font-size: 4.1cqi;
+    line-height: 1.3;
+}
+
+.jp-card.jp-card--placed .jp-card__invite,
+.jp-card.jp-card--placed .jp-card__closing {
+    font-size: 3.6cqi;
+    line-height: 1.28;
+}
+
+.jp-card.jp-card--placed .jp-card__guest-titles {
+    font-size: 3.1cqi;
+    line-height: 1.28;
+}
+
+.jp-card.jp-card--placed .jp-card__guest {
+    font-size: 4.3cqi;
+    line-height: 1.25;
+}
+
+.jp-card.jp-card--placed .jp-card__guest::before,
+.jp-card.jp-card--placed .jp-card__guest::after {
+    margin: 1.4cqi auto;
+}
+
+.jp-card.jp-card--placed .jp-card__message {
+    font-size: 3.4cqi;
+    line-height: 1.4;
+}
+
+.jp-card.jp-card--placed .jp-card__headline {
+    font-size: 6cqi;
+    line-height: 1.15;
+}
+
+.jp-card.jp-card--placed .jp-card__title {
+    font-size: 8cqi;
+    line-height: 1.12;
+}
+
+.jp-card.jp-card--placed .jp-card__details {
+    gap: 0.4cqi;
+    font-size: 4.1cqi;
+    line-height: 1.3;
+}
+
+.jp-card.jp-card--placed .jp-card__contact {
+    font-size: 3.3cqi;
+    line-height: 1.25;
+}
+
+.jp-card.jp-card--placed .jp-card__hosted-by {
+    font-size: 3.1cqi;
+    line-height: 1.28;
+}
+
+.jp-card.jp-card--placed .jp-card__details .jp-card__closing,
+.jp-card.jp-card--placed .jp-card__details .jp-card__contact {
+    margin-top: 1.2cqi;
+}
+
+.jp-card.jp-card--placed .jp-card__details .jp-card__closing + .jp-card__contact {
+    margin-top: 0;
+}
+
+.jp-card.jp-card--placed .jp-card__details .jp-card__hosted-by {
+    margin-top: 1.8cqi;
+}
+
+.jp-card.jp-card--placed .jp-card__dress-code-colors {
+    align-self: center;
+    gap: 1.6cqi;
+    padding: 1.4cqi 0 0.4cqi;
+}
+
+.jp-card.jp-card--placed .jp-card__color-swatch {
+    width: 3.4cqi;
+    height: 3.4cqi;
+}
+
+.jp-card.jp-card--placed .jp-card__footer {
+    position: absolute;
+    z-index: 3;
+    top: auto;
+    bottom: 9.5cqi;
+    left: 50%;
+    width: auto;
+    gap: 1.2cqi;
+    margin: 0;
+    transform: translateX(-50%);
+    align-items: center;
+}
+
+.jp-card.jp-card--placed .jp-card__footer[hidden] {
+    display: none;
+}
+
+.jp-card.jp-card--placed .jp-card__qr {
+    width: 19cqi;
+    height: 19cqi;
+    padding: 1.2cqi;
+    border-radius: 0.8cqi;
+}
+
+.jp-card.jp-card--placed .jp-card__serial {
+    font-size: 3.4cqi;
+    line-height: 1.2;
+}
+
+.jp-card__qr img,
+.jp-card__qr canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+}
+
+.jp-card__qr--sample {
+    position: relative;
+}
+
+.jp-card__qr--sample::after {
+    content: 'QR';
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #16171a;
+    font-size: 0.7em;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-shadow: none;
+    background:
+        repeating-linear-gradient(90deg, rgba(22, 23, 26, 0.09) 0 8%, transparent 8% 16%),
+        repeating-linear-gradient(0deg, rgba(22, 23, 26, 0.09) 0 8%, transparent 8% 16%);
+}
+/* Script lettering in the accent colour is pulled toward the ink so it stays readable on every template. */
+.jp-card:not(.jp-card--scene) .jp-card__kicker,
+.jp-card:not(.jp-card--scene) .jp-card__headline {
+    color: color-mix(in srgb, var(--jp-accent) 60%, var(--jp-ink));
 }

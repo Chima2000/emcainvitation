@@ -1,7 +1,7 @@
 <?php
 
-use App\Http\Middleware\EnsureProfileIsComplete;
 use App\Http\Middleware\EnsureSubscriptionIsActive;
+use App\Http\Middleware\EnsureTemporaryPasswordIsReplaced;
 use App\Http\Middleware\EnsureUserIsFullHost;
 use App\Http\Middleware\EnsureUserIsHost;
 use App\Http\Middleware\EnsureUserIsSuperAdmin;
@@ -22,13 +22,17 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             SetLocale::class,
             KeepFlashAcrossLayouts::class,
+            EnsureTemporaryPasswordIsReplaced::class,
+        ]);
+
+        $middleware->validateCsrfTokens(except: [
+            'payments/webhook',
         ]);
 
         $middleware->alias([
             'super-admin' => EnsureUserIsSuperAdmin::class,
             'host' => EnsureUserIsHost::class,
             'full-host' => EnsureUserIsFullHost::class,
-            'profile-complete' => EnsureProfileIsComplete::class,
             'subscribed' => EnsureSubscriptionIsActive::class,
         ]);
     })

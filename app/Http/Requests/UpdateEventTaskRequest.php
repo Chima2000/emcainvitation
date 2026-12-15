@@ -7,6 +7,7 @@ use App\TaskStatus;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class UpdateEventTaskRequest extends StoreEventTaskRequest
 {
@@ -55,7 +56,14 @@ class UpdateEventTaskRequest extends StoreEventTaskRequest
         $task = $this->route('task');
 
         if ($task instanceof EventTask && ! $this->isStatusToggle()) {
-            session()->flash('task_edit', $task->getKey());
+            session()->flash('task_edit', $task->getRouteKey());
+
+            throw (new ValidationException($validator))
+                ->errorBag($this->errorBag)
+                ->redirectTo(route('events.tasks.index', [
+                    'event' => $this->route('event'),
+                    'edit' => $task->getRouteKey(),
+                ]));
         }
 
         parent::failedValidation($validator);

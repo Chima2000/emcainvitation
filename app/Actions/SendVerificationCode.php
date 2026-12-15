@@ -12,6 +12,8 @@ class SendVerificationCode
 
     public const string PasswordReset = 'password-reset';
 
+    public const string DoorStaff = 'door-staff';
+
     public function __construct(
         private OneTimeCode $oneTimeCode,
         private SmsGateway $smsGateway,
@@ -28,9 +30,11 @@ class SendVerificationCode
 
         $code = $this->oneTimeCode->issue($purpose, $phone);
 
-        $template = $purpose === self::PasswordReset
-            ? SystemSettings::passwordResetCodeMessage()
-            : SystemSettings::registrationCodeMessage();
+        $template = match ($purpose) {
+            self::PasswordReset => SystemSettings::passwordResetCodeMessage(),
+            self::DoorStaff => SystemSettings::doorStaffCodeMessage(),
+            default => SystemSettings::registrationCodeMessage(),
+        };
 
         $sent = $this->smsGateway->send($phone, SystemSettings::fillMessage($template, [
             'code' => $code,

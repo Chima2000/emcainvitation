@@ -45,10 +45,11 @@ class StoreBudgetItemRequest extends FormRequest
 
     protected function failedValidation(Validator $validator): void
     {
-        $redirect = $this->getRedirectUrl();
-
         throw (new ValidationException($validator))
             ->errorBag($this->errorBag)
-            ->redirectTo(str_contains($redirect, '#') ? $redirect : $redirect.'#budget');
+            ->redirectTo(route('events.budget.index', [
+                'event' => $this->route('event'),
+                'modal' => 'add',
+            ]));
     }
 }

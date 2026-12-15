@@ -4,6 +4,12 @@
     $brandStyles = 'invitationtemplate/insectra-html/css/emca-brand.css';
     $logo = asset('logo/jumuika-pass.png');
     $supportPhoneLink = 'tel:'.preg_replace('/\s+/', '', config('emca.support_phone'));
+    $guestFacingPublic = request()->routeIs([
+        'invitations.*',
+        'doors.*',
+        'events.register.*',
+        'events.pledge-claim.*',
+    ]);
 @endphp
 <!doctype html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -19,6 +25,8 @@
         <link rel="stylesheet" href="{{ asset($themeStyles) }}?v={{ filemtime(public_path($themeStyles)) }}">
         <link rel="stylesheet" href="{{ asset($brandStyles) }}?v={{ filemtime(public_path($brandStyles)) }}">
         <link rel="stylesheet" href="{{ asset('admin/assets/css/emca-ajax.css') }}?v={{ filemtime(public_path('admin/assets/css/emca-ajax.css')) }}">
+        @vite(['resources/js/emca-swal.js'])
+        @include('layouts.partials.swal-text')
         @stack('head')
     </head>
     <body data-emca-layout="marketing" @class([trim($__env->yieldContent('body_class'))])>
@@ -38,23 +46,27 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="nav-outer">
-                                <nav class="nav main-menu">
-                                    <ul class="navigation">
-                                        @include('layouts.partials.public-menu')
-                                    </ul>
-                                </nav>
-                            </div>
+                            @unless ($guestFacingPublic)
+                                <div class="nav-outer">
+                                    <nav class="nav main-menu">
+                                        <ul class="navigation">
+                                            @include('layouts.partials.public-menu')
+                                        </ul>
+                                    </nav>
+                                </div>
+                            @endunless
                             <div class="right-box">
                                 <x-locale-switcher tone="marketing" class="emca-header-locale" />
-                                @guest
-                                    <a href="{{ route('register') }}" class="theme-btn btn-style-two">{{ __('Register') }}</a>
-                                @endguest
-                                @auth
-                                    <a class="ui-btn emca-account-btn" href="{{ route('dashboard') }}" aria-label="{{ __('Dashboard') }}"><i class="fa-regular fa-user"></i></a>
-                                @else
-                                    <a class="ui-btn emca-account-btn" href="{{ route('login') }}" aria-label="{{ __('Sign in') }}"><i class="fa-regular fa-right-to-bracket"></i></a>
-                                @endauth
+                                @unless ($guestFacingPublic)
+                                    @guest
+                                        <a href="{{ route('register') }}" class="theme-btn btn-style-two">{{ __('Register') }}</a>
+                                    @endguest
+                                    @auth
+                                        <a class="ui-btn emca-account-btn" href="{{ route('dashboard') }}" aria-label="{{ __('Dashboard') }}"><i class="fa-regular fa-user"></i></a>
+                                    @else
+                                        <a class="ui-btn emca-account-btn" href="{{ route('login') }}" aria-label="{{ __('Sign in') }}"><i class="fa-regular fa-right-to-bracket"></i></a>
+                                    @endauth
+                                @endunless
                                 <div class="mobile-nav-toggler">
                                     <span></span>
                                     <span></span>
@@ -100,12 +112,14 @@
                         </ul>
                         <div class="emca-mobile-actions">
                             <x-locale-switcher tone="marketing" />
-                            @guest
-                                <a href="{{ route('login') }}" class="theme-btn btn-style-two">{{ __('Sign in') }}</a>
-                                <a href="{{ route('register') }}" class="theme-btn btn-style-two">{{ __('Register') }}</a>
-                            @else
-                                <a href="{{ route('dashboard') }}" class="theme-btn btn-style-two">{{ __('Dashboard') }}</a>
-                            @endguest
+                            @unless ($guestFacingPublic)
+                                @guest
+                                    <a href="{{ route('login') }}" class="theme-btn btn-style-two">{{ __('Sign in') }}</a>
+                                    <a href="{{ route('register') }}" class="theme-btn btn-style-two">{{ __('Register') }}</a>
+                                @else
+                                    <a href="{{ route('dashboard') }}" class="theme-btn btn-style-two">{{ __('Dashboard') }}</a>
+                                @endguest
+                            @endunless
                         </div>
                     </nav>
                 </div>
@@ -141,12 +155,11 @@
             </header>
 
             <div data-emca-sync="flash">
-                @if (session('status') || session('error'))
-                    <div @class(['emca-flash', 'emca-flash-error' => session('error')]) role="status" data-emca-dismiss>
-                        <i @class(['fa-solid', 'fa-circle-exclamation' => session('error'), 'fa-circle-check' => ! session('error')])></i>
-                        <span>{{ session('error') ?? session('status') }}</span>
-                        <button type="button" class="emca-flash-close" aria-label="{{ __('Close') }}"><i class="fa-regular fa-xmark"></i></button>
-                    </div>
+                @if (session('status'))
+                    <div class="d-none" data-emca-swal data-emca-swal-icon="success" data-emca-swal-title="{{ __('Successful') }}">{{ session('status') }}</div>
+                @endif
+                @if (session('error'))
+                    <div class="d-none" data-emca-swal data-emca-swal-icon="error" data-emca-swal-title="{{ __('Denied') }}">{{ session('error') }}</div>
                 @endif
             </div>
 
@@ -221,8 +234,13 @@
                                     </ul>
                                 </div>
                                 <div class="right-box wow fadeInRight" data-wow-delay="400ms">
-                                    <div class="h5 title">{{ __('Ready to send') }} <br>{{ __('your first card?') }}</div>
-                                    <x-site-button :href="auth()->check() ? route('events.index', ['new' => 1]) : route('register')">{{ __('Launch platform') }}</x-site-button>
+                                    @if ($guestFacingPublic)
+                                        <div class="h5 title">{{ __('Need help?') }}</div>
+                                        <x-site-button :href="$supportPhoneLink">{{ __('Talk to us') }}</x-site-button>
+                                    @else
+                                        <div class="h5 title">{{ __('Ready to send') }} <br>{{ __('your first card?') }}</div>
+                                        <x-site-button :href="auth()->check() ? route('events.index', ['new' => 1]) : route('register')">{{ __('Launch platform') }}</x-site-button>
+                                    @endif
                                 </div>
                             </div>
                         </div>

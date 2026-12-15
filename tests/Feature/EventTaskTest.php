@@ -10,7 +10,7 @@ test('a saved task is announced only in the tasks section', function () {
     $event = Event::factory()->for($host)->create();
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.tasks.index', $event))
         ->followingRedirects()
         ->post(route('events.tasks.store', $event), [
             'title' => 'Call the hall',
@@ -28,17 +28,17 @@ test('a task due date cannot be before today', function () {
     $min = now()->timezone(config('app.timezone'))->toDateString();
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.tasks.index', $event))
         ->assertOk()
         ->assertSee('min="'.$min.'"', false);
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.tasks.index', $event))
         ->post(route('events.tasks.store', $event), [
             'title' => 'Call the hall',
             'due_on' => now()->subDay()->toDateString(),
         ])
-        ->assertRedirect(route('events.show', $event).'#tasks')
+        ->assertRedirect(route('events.tasks.index', $event))
         ->assertSessionHasErrors('due_on');
 
     expect($event->tasks()->count())->toBe(0);
@@ -55,7 +55,7 @@ test('a host can edit and save a task', function () {
     ]);
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.tasks.index', $event))
         ->assertOk()
         ->assertSee('data-emca-confirm="'.e(__('Remove this task?')).'"', false)
         ->assertSee(__('Save task'), false);
@@ -63,13 +63,13 @@ test('a host can edit and save a task', function () {
     $due = now()->addDay()->toDateString();
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.tasks.index', $event))
         ->patch(route('events.tasks.update', [$event, $task]), [
             'title' => 'Confirm the hall',
             'due_on' => $due,
             'notes' => 'Afternoon',
         ])
-        ->assertRedirect(route('events.show', $event).'#tasks')
+        ->assertRedirect(route('events.tasks.index', $event))
         ->assertSessionHas('task_notice', __('Task updated.'))
         ->assertSessionMissing('status');
 
@@ -90,11 +90,11 @@ test('marking a task done stays in the tasks section', function () {
     ]);
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.tasks.index', $event))
         ->patch(route('events.tasks.update', [$event, $task]), [
             'status' => TaskStatus::Done->value,
         ])
-        ->assertRedirect(route('events.show', $event).'#tasks')
+        ->assertRedirect(route('events.tasks.index', $event))
         ->assertSessionHas('task_notice', __('Task updated.'))
         ->assertSessionMissing('status');
 
@@ -127,9 +127,9 @@ test('removing a task keeps the notice in the tasks section', function () {
     ]);
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.tasks.index', $event))
         ->delete(route('events.tasks.destroy', [$event, $task]))
-        ->assertRedirect(route('events.show', $event).'#tasks')
+        ->assertRedirect(route('events.tasks.index', $event))
         ->assertSessionHas('task_notice', __('Task removed.'))
         ->assertSessionMissing('status');
 

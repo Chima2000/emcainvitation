@@ -29,6 +29,7 @@ class UpdateSettingsRequest extends FormRequest
             'code_lifetime' => ['required', 'integer', 'min:2', 'max:60'],
             'registration_message' => $message,
             'password_reset_message' => $message,
+            'host_onboard_message' => ['required', 'string', 'max:480', 'regex:/\{password\}/', 'regex:/\{link\}/'],
         ];
     }
 
@@ -40,6 +41,7 @@ class UpdateSettingsRequest extends FormRequest
         return [
             'registration_message.regex' => __('The message must contain {code} so the user receives the code.'),
             'password_reset_message.regex' => __('The message must contain {code} so the user receives the code.'),
+            'host_onboard_message.regex' => __('The message must contain {password} and {link} so the host receives the temporary password and the sign-in link.'),
             'sms_sender_id.regex' => __('Use only letters, numbers, spaces, dots and dashes in the sender ID.'),
         ];
     }
@@ -57,6 +59,7 @@ class UpdateSettingsRequest extends FormRequest
             'code_lifetime' => __('Code lifetime'),
             'registration_message' => __('Registration code message'),
             'password_reset_message' => __('Password reset message'),
+            'host_onboard_message' => __('Host onboarding message'),
         ];
     }
 }

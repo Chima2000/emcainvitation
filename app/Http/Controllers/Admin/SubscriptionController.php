@@ -24,7 +24,7 @@ class SubscriptionController extends Controller
             'activeHosts' => (clone $hosts)->where('subscription_ends_at', '>', now())->count(),
             'inactiveHosts' => (clone $hosts)->where(fn ($query) => $query->whereNull('subscription_ends_at')->orWhere('subscription_ends_at', '<=', now()))->count(),
             'collectedThisMonth' => (int) Subscription::query()->where('created_at', '>=', now()->startOfMonth())->sum('amount'),
-            'subscriptions' => Subscription::query()->with('user:id,name,phone')->latest()->paginate(20),
+            'subscriptions' => Subscription::query()->with('user:id,public_id,name,phone')->latest()->paginate(20),
         ]);
     }
 

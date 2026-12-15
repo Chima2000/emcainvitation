@@ -1,30 +1,119 @@
 .emca-progress {
+    --emca-progress-primary: var(--theme-color1, #940000);
+    --emca-progress-primary-rgb: var(--theme-color1-rgb, 148, 0, 0);
+
     position: fixed;
-    inset: 0 0 auto 0;
-    z-index: 2100;
-    height: 3px;
+    bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    z-index: 2201;
+    display: flex;
+    min-height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0.875rem;
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: 999px;
+    background: var(--bs-body-bg, #ffffff);
+    box-shadow: 0 0.5rem 1.5rem rgba(22, 23, 26, 0.16);
     pointer-events: none;
     opacity: 0;
-    transition: opacity 0.25s ease;
+    visibility: hidden;
+    transform: translate(-50%, 0.5rem);
+    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
 }
 
 .emca-progress.is-active {
     opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
 }
 
 .emca-progress.is-done {
     opacity: 0;
+    visibility: hidden;
     transition-delay: 0.18s;
 }
 
-.emca-progress-bar {
-    height: 100%;
-    background: linear-gradient(90deg, #5c0000 0%, #940000 55%, #d64545 100%);
-    box-shadow: 0 0 10px rgba(148, 0, 0, 0.55), 0 0 4px rgba(148, 0, 0, 0.45);
-    transform: scaleX(0);
-    transform-origin: left center;
-    transition: transform 0.2s ease-out;
-    border-radius: 0 3px 3px 0;
+.emca-progress-dots {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.emca-progress-dot {
+    width: 0.45rem;
+    height: 0.45rem;
+    flex: 0 0 0.45rem;
+    border-radius: 50%;
+    background: var(--bs-primary-bg-subtle, #f3e4e4);
+    background: color-mix(in srgb, var(--emca-progress-primary) 16%, var(--bs-body-bg, #ffffff));
+    animation: emca-progress-dot 1.5s ease-in-out infinite;
+}
+
+.emca-progress-dot:nth-child(2) {
+    animation-delay: 0.12s;
+}
+
+.emca-progress-dot:nth-child(3) {
+    animation-delay: 0.24s;
+}
+
+.emca-progress-dot:nth-child(4) {
+    animation-delay: 0.36s;
+}
+
+.emca-progress-dot:nth-child(5) {
+    animation-delay: 0.48s;
+}
+
+.emca-progress-dot:nth-child(6) {
+    animation-delay: 0.6s;
+}
+
+.emca-progress-dot:nth-child(7) {
+    animation-delay: 0.72s;
+}
+
+.emca-progress-dot:nth-child(8) {
+    animation-delay: 0.84s;
+}
+
+.emca-progress-dot:nth-child(9) {
+    animation-delay: 0.96s;
+}
+
+.emca-progress-dot:nth-child(10) {
+    animation-delay: 1.08s;
+}
+
+.emca-progress-dot:nth-child(11) {
+    animation-delay: 1.2s;
+}
+
+.modal-backdrop.show,
+.offcanvas-backdrop.show,
+.swal2-container.swal2-backdrop-show,
+dialog::backdrop {
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+}
+
+@keyframes emca-progress-dot {
+    0%,
+    12% {
+        background: var(--emca-progress-primary);
+        box-shadow: 0 0 0.35rem rgba(var(--emca-progress-primary-rgb), 0.3);
+        opacity: 1;
+        transform: scale(1.65);
+    }
+
+    13%,
+    100% {
+        background: color-mix(in srgb, var(--emca-progress-primary) 16%, var(--bs-body-bg, #ffffff));
+        box-shadow: none;
+        opacity: 0.95;
+        transform: scale(1);
+    }
 }
 
 html.emca-busy,
@@ -156,7 +245,16 @@ input.emca-is-loading {
         animation-duration: 1.6s;
     }
 
-    .emca-progress-bar,
+    .emca-progress-dot {
+        animation: none;
+    }
+
+    .emca-progress-dot:nth-child(6) {
+        background: var(--emca-progress-primary);
+        transform: scale(1.65);
+    }
+
+    .emca-progress,
     .emca-toast {
         transition: none;
     }

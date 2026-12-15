@@ -1,4 +1,6 @@
 html[data-admin-theme="emca"] {
+    /* Slightly smaller type scale for Host/Admin/Door (rem-based UI). */
+    font-size: 93.75%;
     scroll-padding-top: calc(var(--app-header-height, 70px) + 1.25rem);
     --bs-primary: #940000;
     --bs-primary-rgb: 148, 0, 0;
@@ -131,27 +133,29 @@ html[data-admin-theme="emca"] .emca-stat-tile .emca-stat-trend {
 
 html[data-admin-theme="emca"] .card.emca-stat-tile {
     --emca-tile: 148, 0, 0;
-    background-color: rgba(var(--emca-tile), 0.05);
+    --emca-tile-tint: 5%;
+    background-color: color-mix(in srgb, rgb(var(--emca-tile)) var(--emca-tile-tint), #ffffff);
+    background-image: none;
 }
 
 html[data-admin-theme="emca"] .card.emca-stat-tile-dark {
     --emca-tile: 31, 31, 31;
-    background-color: rgba(var(--emca-tile), 0.04);
+    --emca-tile-tint: 4%;
 }
 
 html[data-admin-theme="emca"] .card.emca-stat-tile-soft {
     --emca-tile: 212, 106, 106;
-    background-color: rgba(var(--emca-tile), 0.08);
+    --emca-tile-tint: 8%;
 }
 
 html[data-admin-theme="emca"] .card.emca-stat-tile-grey {
     --emca-tile: 140, 140, 140;
-    background-color: rgba(var(--emca-tile), 0.08);
+    --emca-tile-tint: 8%;
 }
 
 html[data-admin-theme="emca"] .card.emca-stat-tile-deep {
     --emca-tile: 92, 0, 0;
-    background-color: rgba(var(--emca-tile), 0.06);
+    --emca-tile-tint: 6%;
 }
 
 html[data-admin-theme="emca"] .emca-stat-tile-icon {
@@ -285,14 +289,32 @@ html[data-admin-theme="emca"] .app-navbar .menu-arrow > .menu-link.open:not(.act
     color: var(--bs-heading-color);
 }
 
-html[data-admin-theme="emca"] .app-navbar .menubar .menu-inner .menu-link.active {
+/* Nested sidebar tree + child hover match top-level; base rules live in styles.css (system-wide). */
+html[data-admin-theme="emca"] .app-navbar .menubar .menu-inner .menu-link.active,
+html[data-admin-theme="emca"] .app-navbar .menubar .menu-inner .menu-link:hover,
+html[data-admin-theme="emca"] .app-navbar .menubar .menu-inner .menu-link:focus-visible {
     color: #ffffff;
     background-color: #940000;
 }
 
 html[data-admin-theme="emca"] .app-navbar .menubar > li.menu-item > .menu-link.active > i,
-html[data-admin-theme="emca"] .app-navbar .menubar > li.menu-item > .menu-link:hover > i {
+html[data-admin-theme="emca"] .app-navbar .menubar > li.menu-item > .menu-link:hover > i,
+html[data-admin-theme="emca"] .app-navbar .menubar .menu-inner .menu-link.active > i,
+html[data-admin-theme="emca"] .app-navbar .menubar .menu-inner .menu-link:hover > i,
+html[data-admin-theme="emca"] .app-navbar .menubar .menu-inner .menu-link:focus-visible > i {
     color: #ffffff;
+}
+
+html[data-admin-theme="emca"] .app-navbar .menubar > li.menu-arrow.open::before,
+html[data-admin-theme="emca"] .app-navbar .menubar > li.menu-arrow:has(> .menu-link.open)::before,
+html[data-admin-theme="emca"] .app-navbar .menubar > li.menu-arrow .menu-inner > .menu-item > .menu-link::before {
+    background: #940000;
+}
+
+html[data-admin-theme="emca"][data-bs-theme="dark"] .app-navbar .menubar > li.menu-arrow.open::before,
+html[data-admin-theme="emca"][data-bs-theme="dark"] .app-navbar .menubar > li.menu-arrow:has(> .menu-link.open)::before,
+html[data-admin-theme="emca"][data-bs-theme="dark"] .app-navbar .menubar > li.menu-arrow .menu-inner > .menu-item > .menu-link::before {
+    background: #ffd6d6;
 }
 
 html[data-admin-theme="emca"] .emca-stat {
@@ -377,7 +399,9 @@ html[data-admin-theme="emca"][data-bs-theme="dark"][data-app-sidebar="mini"] .em
 }
 
 html[data-admin-theme="emca"][data-bs-theme="dark"] .card.emca-stat-tile {
-    background-color: rgba(var(--emca-tile), 0.16);
+    --emca-tile-tint: 16%;
+    background-color: color-mix(in srgb, rgb(var(--emca-tile)) var(--emca-tile-tint), #1c1c1c);
+    background-image: none;
 }
 
 html[data-admin-theme="emca"][data-bs-theme="dark"] .card.emca-stat-tile-dark {
@@ -438,8 +462,19 @@ html[data-admin-theme="emca"][data-bs-theme="dark"] .form-select:focus {
     border-color: #6a6a6a;
 }
 
-html[data-admin-theme="emca"][data-bs-theme="dark"] .form-control::placeholder {
-    color: rgba(255, 255, 255, 0.62);
+/* Theme styles.css sets .form-control::placeholder to body colour (same as typed text). Fade all empty-field hints. */
+html[data-admin-theme="emca"] .form-control::placeholder,
+html[data-admin-theme="emca"] .form-control::-webkit-input-placeholder,
+html[data-admin-theme="emca"] input.form-control::placeholder,
+html[data-admin-theme="emca"] textarea.form-control::placeholder {
+    color: var(--bs-secondary-color);
+    opacity: 1;
+}
+
+html[data-admin-theme="emca"][data-bs-theme="dark"] .form-control::placeholder,
+html[data-admin-theme="emca"][data-bs-theme="dark"] .form-control::-webkit-input-placeholder {
+    color: rgba(255, 255, 255, 0.55);
+    opacity: 1;
 }
 
 html[data-admin-theme="emca"][data-bs-theme="dark"] .form-check-input {
@@ -523,8 +558,13 @@ html[data-admin-theme="emca"] .emca-admin-container {
 }
 
 html[data-admin-theme="emca"] .emca-header-badge {
-    font-size: 0.62rem;
-    padding: 0.25em 0.45em;
+    min-width: 1.15rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1;
+    padding: 0.28em 0.42em;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px rgba(148, 0, 0, 0.15);
 }
 
 html[data-admin-theme="emca"] .emca-dropdown-scroll {
@@ -548,6 +588,49 @@ html[data-admin-theme="emca"] .emca-dropdown-row:hover {
 .emca-menubar-backdrop.is-visible {
     opacity: 1;
     pointer-events: auto;
+}
+
+/* Doodle sits behind boxes; cards/fields stay solid white. */
+html[data-admin-theme="emca"] {
+    --emca-doodle: url("../images/patterns/emca-doodle-bg.png");
+    --emca-doodle-size: 520px auto;
+    --emca-doodle-canvas: #e3d5bd;
+}
+
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) body,
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .app-wrapper {
+    background-color: var(--emca-doodle-canvas);
+    background-image: var(--emca-doodle);
+    background-repeat: repeat;
+    background-size: var(--emca-doodle-size);
+    background-position: top left;
+}
+
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .card:not(.emca-hero-card):not(.emca-wallet-card),
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .modal-content,
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .dropdown-menu,
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .offcanvas,
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .form-control,
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .form-select,
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .input-group-text,
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .list-group-item,
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .accordion-item,
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .app-header,
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .app-menubar {
+    background-image: none;
+}
+
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .card:not(.emca-hero-card):not(.emca-wallet-card):not(.emca-stat-tile):not(.emca-event-tile),
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .modal-content,
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .form-control,
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .form-select,
+html[data-admin-theme="emca"]:not([data-bs-theme="dark"]) .input-group-text {
+    background-color: #ffffff;
+}
+
+html[data-admin-theme="emca"][data-bs-theme="dark"] body,
+html[data-admin-theme="emca"][data-bs-theme="dark"] .app-wrapper {
+    background-image: none;
 }
 
 /* Shared admin building blocks. */
@@ -579,21 +662,27 @@ html[data-admin-theme="emca"] .emca-kpi .emca-kpi-icon.is-soft {
     box-shadow: none;
 }
 
-html[data-admin-theme="emca"] .emca-hero-card {
+/* Review top-ups hero: original maroon gradient (same family as wallet). */
+html[data-admin-theme="emca"] .card.emca-hero-card {
     color: #ffffff;
     border: 0;
-    background: radial-gradient(circle at 85% 20%, rgba(255, 255, 255, 0.16), transparent 42%), linear-gradient(135deg, #940000 0%, #5c0000 100%);
+    background-color: #940000;
+    background-image: radial-gradient(circle at 85% 20%, rgba(255, 255, 255, 0.16), transparent 42%), linear-gradient(135deg, #940000 0%, #5c0000 100%);
+    background-repeat: no-repeat;
 }
 
-html[data-admin-theme="emca"] .emca-hero-card h2,
-html[data-admin-theme="emca"] .emca-hero-card h6,
-html[data-admin-theme="emca"] .emca-hero-card p,
-html[data-admin-theme="emca"] .emca-hero-card span,
-html[data-admin-theme="emca"] .emca-hero-card strong,
-html[data-admin-theme="emca"] .emca-hero-card small,
-html[data-admin-theme="emca"] .emca-hero-card .text-white-50,
-html[data-admin-theme="emca"] .emca-wallet-card .text-white-50 {
+html[data-admin-theme="emca"] .card.emca-hero-card h2,
+html[data-admin-theme="emca"] .card.emca-hero-card h6,
+html[data-admin-theme="emca"] .card.emca-hero-card p,
+html[data-admin-theme="emca"] .card.emca-hero-card span,
+html[data-admin-theme="emca"] .card.emca-hero-card strong,
+html[data-admin-theme="emca"] .card.emca-hero-card small,
+html[data-admin-theme="emca"] .card.emca-hero-card .text-white-50 {
     color: #ffffff !important;
+}
+
+html[data-admin-theme="emca"] .emca-wallet-card .text-white-50 {
+    color: rgba(255, 255, 255, 0.65) !important;
 }
 
 html[data-admin-theme="emca"] .emca-hero-card .emca-card-label,
@@ -616,8 +705,17 @@ html[data-admin-theme="emca"] .emca-wallet-card .emca-card-note {
     font-weight: 500;
 }
 
-html[data-admin-theme="emca"] .emca-hero-card .btn-white {
+html[data-admin-theme="emca"] .card.emca-hero-card .btn-white {
     color: #940000;
+    background-color: #ffffff;
+    border-color: #ffffff;
+}
+
+html[data-admin-theme="emca"] .card.emca-hero-card .btn-white:hover,
+html[data-admin-theme="emca"] .card.emca-hero-card .btn-white:focus-visible {
+    color: #5c0000;
+    background-color: #f7e8e8;
+    border-color: #f7e8e8;
 }
 
 html[data-admin-theme="emca"] .emca-category-choice {
@@ -877,10 +975,12 @@ html[data-admin-theme="emca"] .emca-check-list li::before {
     transform: rotate(-45deg);
 }
 
-html[data-admin-theme="emca"] .emca-wallet-card {
+html[data-admin-theme="emca"] .card.emca-wallet-card {
     color: #ffffff;
     border: 0;
-    background: radial-gradient(circle at 90% 10%, rgba(255, 255, 255, 0.18), transparent 40%), linear-gradient(135deg, #1f1f1f 0%, #940000 100%);
+    background-color: #1f1f1f;
+    background-image: radial-gradient(circle at 90% 10%, rgba(255, 255, 255, 0.18), transparent 40%), linear-gradient(135deg, #1f1f1f 0%, #940000 100%);
+    background-repeat: no-repeat;
 }
 
 html[data-admin-theme="emca"] .emca-wallet-card * {
@@ -971,8 +1071,33 @@ html[data-admin-theme="emca"] .emca-template-name {
     line-height: 1.2;
 }
 
-html[data-admin-theme="emca"] .emca-scroll-card {
-    max-height: 360px;
+/* Dense tables / lists stay compact; scroll or use pagination under the card.
+   Opt out with .emca-fit-content when the panel already paginates or must hug its rows. */
+html[data-admin-theme="emca"] .emca-scroll-card,
+html[data-admin-theme="emca"] .emca-data-panel,
+html[data-admin-theme="emca"] .card > .table-responsive,
+html[data-admin-theme="emca"] .card > .card-body > .table-responsive,
+html[data-admin-theme="emca"] .card > .list-group-flush:not(.emca-fit-content),
+html[data-admin-theme="emca"] .card-body:has(> .list-group-outer):not(.emca-fit-content),
+html[data-admin-theme="emca"] .card-body:has(> .list-group-flush):not(.emca-fit-content),
+html[data-admin-theme="emca"] .card-body:has(> ul.list-group):not(.emca-fit-content) {
+    max-height: min(360px, 70vh);
+    overflow: auto;
+}
+
+html[data-admin-theme="emca"] .emca-fit-content {
+    max-height: none !important;
+    overflow: visible !important;
+}
+
+html[data-admin-theme="emca"] .emca-scroll-card .table thead th,
+html[data-admin-theme="emca"] .emca-data-panel .table thead th,
+html[data-admin-theme="emca"] .card > .table-responsive .table thead th,
+html[data-admin-theme="emca"] .card > .card-body > .table-responsive .table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: var(--bs-tertiary-bg, #f8f9fa);
 }
 
 html[data-admin-theme="emca"] .table td,
@@ -999,19 +1124,194 @@ html[data-admin-theme="emca"][data-bs-theme="dark"] .emca-kpi .emca-kpi-icon.is-
     color: #ffffff;
 }
 
-html[data-admin-theme="emca"] .emca-method-option {
+.emca-method-option {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    min-height: 7.25rem;
+    margin: 0;
+    padding: 1rem;
+    overflow: hidden;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 1rem;
+    background:
+        linear-gradient(110deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.78) 42%, rgba(255, 255, 255, 0.28) 100%),
+        var(--emca-method-tint, #f8fafc);
     cursor: pointer;
-    transition: border-color 0.15s ease, background-color 0.15s ease;
+    isolation: isolate;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 
-html[data-admin-theme="emca"] .emca-method-option:hover,
-html[data-admin-theme="emca"] .emca-method-option:has(input:checked) {
-    border-color: #940000 !important;
-    background: rgba(148, 0, 0, 0.04);
+.emca-method-option::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background-image: var(--emca-method-logo);
+    background-repeat: no-repeat;
+    background-position: right -0.35rem center;
+    background-size: auto 78%;
+    opacity: 0.9;
+    pointer-events: none;
+}
+
+.emca-method-option::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: linear-gradient(90deg, var(--emca-method-tint, #f8fafc) 0%, rgba(255, 255, 255, 0.55) 48%, rgba(255, 255, 255, 0.08) 100%);
+    pointer-events: none;
+}
+
+.emca-method-option__radio,
+.emca-method-option__body {
+    position: relative;
+    z-index: 1;
+}
+
+.emca-method-option__radio {
+    flex-shrink: 0;
+    margin-top: 0.15rem;
+}
+
+.emca-method-option__body {
+    min-width: 0;
+    max-width: 68%;
+    color: #111827;
+}
+
+.emca-method-option__body small {
+    color: #334155;
+}
+
+.emca-method-option:hover {
+    border-color: var(--emca-method-accent, #940000);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    transform: translateY(-1px);
+}
+
+.emca-method-option:has(input:checked) {
+    border-color: var(--emca-method-accent, #940000);
+    box-shadow: 0 0 0 1px var(--emca-method-accent, #940000), 0 12px 28px rgba(15, 23, 42, 0.1);
 }
 
 html[data-admin-theme="emca"] .emca-wallet-chip {
     border-radius: 999px;
+}
+
+html[data-admin-theme="emca"] .app-header,
+html[data-admin-theme="emca"] .app-header-inner,
+html[data-admin-theme="emca"] .app-header-start,
+html[data-admin-theme="emca"] .app-header-end {
+    overflow: visible;
+}
+
+html[data-admin-theme="emca"] .emca-header-search-wrap {
+    max-width: 20rem;
+}
+
+html[data-admin-theme="emca"] .emca-header-search-wrap--compact {
+    flex: 1 1 auto;
+    min-width: 5.5rem;
+    max-width: 12rem;
+}
+
+html[data-admin-theme="emca"] .emca-header-end {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-end;
+}
+
+html[data-admin-theme="emca"] .emca-header-search {
+    z-index: 20;
+}
+
+html[data-admin-theme="emca"] .emca-header-search__icon {
+    position: absolute;
+    top: 50%;
+    left: 0.9rem;
+    z-index: 2;
+    transform: translateY(-50%);
+    color: var(--bs-secondary-color, #6c757d);
+    pointer-events: none;
+}
+
+html[data-admin-theme="emca"] .emca-header-search__results {
+    position: absolute;
+    top: calc(100% + 0.35rem);
+    left: 0;
+    right: 0;
+    z-index: 1080;
+    max-height: min(22rem, 70vh);
+    overflow: auto;
+    padding: 0.35rem 0;
+    margin: 0;
+    border: var(--bs-border-width, 1px) solid var(--bs-border-color, #dee2e6);
+    border-radius: var(--bs-border-radius-lg, 0.5rem);
+    background: var(--bs-body-bg, #fff);
+    box-shadow: 0 0.75rem 1.5rem rgba(15, 23, 42, 0.12);
+}
+
+html[data-admin-theme="emca"] .emca-header-search__results[hidden] {
+    display: none !important;
+}
+
+html[data-admin-theme="emca"] .emca-header-search__group {
+    padding: 0.4rem 0.9rem 0.2rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--bs-secondary-color, #6c757d);
+}
+
+html[data-admin-theme="emca"] .emca-header-search__item {
+    display: flex;
+    gap: 0.55rem;
+    align-items: center;
+    width: 100%;
+    padding: 0.45rem 0.9rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: start;
+    text-decoration: none;
+}
+
+html[data-admin-theme="emca"] .emca-header-search__item:hover,
+html[data-admin-theme="emca"] .emca-header-search__item.is-active,
+html[data-admin-theme="emca"] .emca-header-search__item:focus-visible {
+    background: var(--bs-primary-bg-subtle, #e7f1ff);
+    color: inherit;
+    outline: 0;
+}
+
+html[data-admin-theme="emca"] .emca-header-search__empty {
+    padding: 0.75rem 0.9rem;
+    color: var(--bs-secondary-color, #6c757d);
+}
+
+html[data-admin-theme="emca"] .emca-header-clock {
+    min-width: 4.5rem;
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) {
+    html[data-admin-theme="emca"] .emca-header-search-wrap--compact {
+        max-width: 14rem;
+    }
+
+    html[data-admin-theme="emca"] .emca-wallet-chip__amount {
+        display: inline;
+        max-width: 5.5rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
+html[data-admin-theme="emca"] .emca-header-clock__value {
+    font-variant-numeric: tabular-nums;
 }
 
 .emca-method-logo {
@@ -1089,11 +1389,20 @@ html[data-admin-theme="emca"] .emca-design-preview {
 
 html[data-admin-theme="emca"] .emca-scanner-stage {
     position: relative;
-    height: 16rem;
-    margin-top: 1rem;
+    width: min(100%, 14rem);
+    height: 10rem;
+    margin-top: 0;
+    margin-inline: auto;
     overflow: hidden;
     border-radius: 0.5rem;
     background: #111111;
+}
+
+/* Slightly larger while the camera is open (phone / tablet scan). */
+html[data-admin-theme="emca"] .emca-scanner-stage.is-scanning {
+    width: min(100%, 20rem);
+    height: min(42vw, 16rem);
+    max-height: 40vh;
 }
 
 html[data-admin-theme="emca"] .emca-scanner-stage video:not([hidden]) {
@@ -1137,7 +1446,7 @@ html[data-admin-theme="emca"] .emca-scanner-verdict:not([hidden]) {
 }
 
 html[data-admin-theme="emca"] .emca-scanner-verdict i {
-    font-size: 5.5rem;
+    font-size: 3rem;
     line-height: 1;
 }
 
@@ -1313,7 +1622,32 @@ html[data-admin-theme="emca"] a.emca-share-link:focus {
 
     html[data-admin-theme="emca"] .app-header-inner,
     html[data-admin-theme="emca"] .app-header-start {
-        gap: 8px;
+        gap: 6px;
+    }
+
+    html[data-admin-theme="emca"] .emca-header-end {
+        gap: 2px;
+    }
+
+    html[data-admin-theme="emca"] .emca-header-search-wrap--compact {
+        max-width: none;
+    }
+
+    html[data-admin-theme="emca"] .emca-header-search .form-control {
+        min-height: 2rem;
+        padding-block: 0.25rem;
+        font-size: 0.8125rem;
+    }
+
+    /* Phone: wallet icon only — amount stays in aria-label / opens Wallet. */
+    html[data-admin-theme="emca"] .emca-wallet-chip {
+        padding-inline: 0.45rem;
+        min-width: 2rem;
+        justify-content: center;
+    }
+
+    html[data-admin-theme="emca"] .emca-wallet-chip__amount {
+        display: none;
     }
 
     html[data-admin-theme="emca"] .app-toggler {
@@ -1452,11 +1786,36 @@ html[data-admin-theme="emca"] a.emca-share-link:focus {
     }
 
     html[data-admin-theme="emca"] .emca-scanner-stage {
-        height: 9.5rem;
+        width: min(100%, 12rem);
+        height: 8.5rem;
+    }
+
+    html[data-admin-theme="emca"] .emca-scanner-stage.is-scanning {
+        width: min(100%, 16rem);
+        height: min(48vw, 14rem);
+        max-height: 36vh;
     }
 
     html[data-admin-theme="emca"] .emca-scanner-verdict i {
-        font-size: 3.25rem;
+        font-size: 2.5rem;
+    }
+
+    html[data-admin-theme="emca"] .emca-door-checkin .card-body {
+        padding: 0.85rem;
+    }
+
+    html[data-admin-theme="emca"] .emca-door-checkin .card-body .h4 {
+        font-size: 1.1rem;
+    }
+
+    html[data-admin-theme="emca"] .emca-scanner-controls {
+        width: min(100%, 16rem);
+    }
+
+    html[data-admin-theme="emca"] .emca-scanner-status:not([hidden]) {
+        width: min(100%, 16rem);
+        font-size: 0.8125rem;
+        text-align: center;
     }
 
     html[data-admin-theme="emca"] main.container {
@@ -1670,6 +2029,46 @@ html[data-admin-theme="emca"] .back-to-top-btn:focus-visible {
         max-width: 50%;
     }
 
+    /* Admin KPI tiles: same 2-up mobile grid as host dashboard stats */
+    html[data-admin-theme="emca"] .app-wrapper .row:has(.emca-kpi) {
+        --bs-gutter-x: 0.75rem;
+        --bs-gutter-y: 0.75rem;
+    }
+
+    html[data-admin-theme="emca"] .app-wrapper .row:has(.emca-kpi) > [class*="col-"]:has(.emca-kpi),
+    html[data-admin-theme="emca"] .app-wrapper .row:has(.emca-kpi) > [class*="col-"]:has(.emca-hero-card) {
+        flex: 0 0 50%;
+        max-width: 50%;
+    }
+
+    html[data-admin-theme="emca"] .emca-kpi .card-body,
+    html[data-admin-theme="emca"] .row:has(.emca-kpi) .emca-hero-card .card-body {
+        min-width: 0;
+        padding: 12px;
+        gap: 0.65rem !important;
+    }
+
+    html[data-admin-theme="emca"] .emca-kpi .emca-kpi-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        flex-shrink: 0;
+    }
+
+    html[data-admin-theme="emca"] .emca-kpi .text-sm,
+    html[data-admin-theme="emca"] .emca-kpi .emca-card-label,
+    html[data-admin-theme="emca"] .row:has(.emca-kpi) .emca-hero-card .emca-card-label,
+    html[data-admin-theme="emca"] .row:has(.emca-kpi) .emca-hero-card .emca-card-note {
+        font-size: 0.75rem;
+        line-height: 1.3;
+    }
+
+    html[data-admin-theme="emca"] .emca-kpi .fs-5,
+    html[data-admin-theme="emca"] .row:has(.emca-kpi) .emca-hero-card .fs-3 {
+        font-size: 1.05rem !important;
+        line-height: 1.25;
+    }
+
     html[data-admin-theme="emca"] .emca-stat-tile .card-body {
         min-width: 0;
         padding: 12px;
@@ -1730,164 +2129,41 @@ html[data-admin-theme="emca"] .back-to-top-btn:focus-visible {
 }
 
 html[data-admin-theme="emca"] .emca-door-checkin {
-    --door-surface: #f7f8fb;
-    --door-border: #e6e8ee;
-    --door-text: #242a36;
-    --door-muted: #687082;
-    overflow: hidden;
-    border: 1px solid var(--door-border);
-    border-radius: 20px;
-    box-shadow: 0 18px 48px rgba(20, 25, 38, 0.12);
+    --door-surface: var(--bs-body-bg);
+    --door-border: var(--bs-border-color);
+    --door-text: inherit;
+    --door-muted: inherit;
 }
 
-html[data-admin-theme="emca"][data-bs-theme="dark"] .emca-door-checkin {
-    --door-surface: rgba(255, 255, 255, 0.045);
-    --door-border: rgba(255, 255, 255, 0.1);
-    --door-text: #f3f5f8;
-    --door-muted: #aab2c0;
+html[data-admin-theme="emca"] .emca-door-arrival:last-child {
+    border-bottom: 0 !important;
 }
 
-html[data-admin-theme="emca"] .door-shell .emca-door-checkin {
-    border: 1px solid var(--door-border);
-    box-shadow: 0 18px 48px rgba(20, 25, 38, 0.12);
+html[data-admin-theme="emca"] .emca-door-otp-input {
+    letter-spacing: 0.5em;
+    min-height: 56px;
 }
 
-html[data-admin-theme="emca"] .door-shell .emca-door-workspace {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
-}
-
-html[data-admin-theme="emca"] .door-shell .emca-door-overview,
-html[data-admin-theme="emca"] .door-shell .emca-door-scan,
-html[data-admin-theme="emca"] .door-shell .emca-door-arrivals {
-    min-width: 0;
-}
-
-html[data-admin-theme="emca"] .door-shell .emca-door-event {
-    color: var(--door-muted) !important;
-    font-size: 0.82rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    overflow-wrap: anywhere;
-    text-transform: uppercase;
-}
-
-html[data-admin-theme="emca"] .door-shell .emca-door-title {
-    color: var(--door-text);
-    font-size: clamp(1.6rem, 3vw, 2rem);
-    font-weight: 800;
-    letter-spacing: -0.035em;
-    line-height: 1.12;
-    overflow-wrap: anywhere;
-}
-
-html[data-admin-theme="emca"] .door-shell .emca-door-checkin-intro {
-    max-width: 42ch;
-    margin-bottom: 0;
-}
-
-html[data-admin-theme="emca"] .emca-door-checkin .card-header {
-    min-height: 68px;
-    padding: 14px 18px;
-    border-bottom: 1px solid var(--door-border);
-    background: transparent;
-}
-
-html[data-admin-theme="emca"] .emca-door-checkin .card-title {
-    color: var(--door-text);
-    font-weight: 750;
-    letter-spacing: -0.02em;
-}
-
-html[data-admin-theme="emca"] .emca-door-checkin .card-body {
-    padding: 18px;
-}
-
-html[data-admin-theme="emca"] .emca-door-checkin-intro {
-    margin-bottom: 18px;
-    color: var(--door-muted) !important;
-    font-size: 0.9rem;
-    line-height: 1.55;
+html[data-admin-theme="emca"] .emca-door-otp-send,
+html[data-admin-theme="emca"] .emca-door-otp-form .btn {
+    min-height: 48px;
 }
 
 html[data-admin-theme="emca"] .emca-scanner-panel {
     display: grid;
-    gap: 14px;
-    padding: 16px;
-    border: 1px solid var(--door-border);
-    border-radius: 18px;
-    background: var(--door-surface);
+    justify-items: center;
+    gap: 0.5rem;
 }
 
-html[data-admin-theme="emca"] .emca-scanner-panel-heading {
+html[data-admin-theme="emca"] .emca-scanner-controls {
     display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 12px;
+    gap: 0.5rem;
+    width: min(100%, 14rem);
 }
 
-html[data-admin-theme="emca"] .emca-scanner-panel-icon {
-    display: grid;
-    width: 44px;
-    height: 44px;
-    place-items: center;
-    border-radius: 14px;
-    background: rgba(148, 0, 0, 0.09);
-    color: #940000;
-    font-size: 1.2rem;
-}
-
-html[data-admin-theme="emca"] .emca-scanner-panel-copy {
-    min-width: 0;
-}
-
-html[data-admin-theme="emca"] .emca-scanner-eyebrow {
-    margin: 0 0 3px;
-    color: var(--door-text);
-    font-size: 0.95rem;
-    font-weight: 750;
-}
-
-html[data-admin-theme="emca"] .emca-scanner-instruction {
-    margin: 0;
-    color: var(--door-muted);
-    font-size: 0.78rem;
-    line-height: 1.4;
-}
-
-html[data-admin-theme="emca"] .emca-scanner-ready {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 9px;
-    border: 1px solid rgba(31, 157, 77, 0.18);
-    border-radius: 999px;
-    background: rgba(31, 157, 77, 0.08);
-    color: #237b45;
-    font-size: 0.7rem;
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-html[data-admin-theme="emca"] .emca-scanner-ready > span {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #27a45b;
-}
-
-html[data-admin-theme="emca"] .emca-scanner-stage {
-    height: clamp(14rem, 68vw, 19rem);
-    min-height: 224px;
-    max-height: 304px;
-    margin-top: 0;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 18px;
-    background:
-        radial-gradient(ellipse at 50% 44%, rgba(83, 91, 110, 0.42), transparent 60%),
-        linear-gradient(145deg, #242936, #10131b 72%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+html[data-admin-theme="emca"] .emca-scanner-controls .form-label {
+    margin-bottom: 0.25rem;
+    font-size: 0.8125rem;
 }
 
 html[data-admin-theme="emca"] .emca-scanner-placeholder {
@@ -1898,35 +2174,17 @@ html[data-admin-theme="emca"] .emca-scanner-placeholder {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    padding: 20px;
-    color: #ffffff;
+    gap: 0.35rem;
+    padding: 0.65rem;
+    color: rgba(255, 255, 255, 0.85);
     text-align: center;
+    font-size: 0.75rem;
+    line-height: 1.35;
 }
 
-html[data-admin-theme="emca"] .emca-scanner-placeholder-icon {
-    display: grid;
-    width: 58px;
-    height: 58px;
-    margin-bottom: 2px;
-    place-items: center;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
-    font-size: 1.65rem;
-}
-
-html[data-admin-theme="emca"] .emca-scanner-placeholder strong {
-    font-size: 0.98rem;
-    font-weight: 750;
-}
-
-html[data-admin-theme="emca"] .emca-scanner-placeholder > span:last-child {
-    max-width: 260px;
-    color: rgba(255, 255, 255, 0.76);
-    font-size: 0.78rem;
-    line-height: 1.45;
+html[data-admin-theme="emca"] .emca-scanner-placeholder .fi {
+    font-size: 1.25rem;
+    opacity: 0.9;
 }
 
 html[data-admin-theme="emca"] .emca-scanner-stage video:not([hidden]) ~ .emca-scanner-placeholder {
@@ -1935,581 +2193,55 @@ html[data-admin-theme="emca"] .emca-scanner-stage video:not([hidden]) ~ .emca-sc
 
 html[data-admin-theme="emca"] .emca-scanner-frame {
     position: absolute;
-    inset: 16% 17%;
+    inset: 16%;
     z-index: 2;
     pointer-events: none;
 }
 
 html[data-admin-theme="emca"] .emca-scanner-corner {
     position: absolute;
-    width: 24px;
-    height: 24px;
-    border-color: #ffffff;
+    width: 14px;
+    height: 14px;
+    border-color: rgba(255, 255, 255, 0.9);
     border-style: solid;
-    filter: drop-shadow(0 1px 5px rgba(0, 0, 0, 0.65));
 }
 
 html[data-admin-theme="emca"] .emca-scanner-corner-top-left {
     top: 0;
     left: 0;
-    border-width: 3px 0 0 3px;
-    border-top-left-radius: 9px;
+    border-width: 2px 0 0 2px;
 }
 
 html[data-admin-theme="emca"] .emca-scanner-corner-top-right {
     top: 0;
     right: 0;
-    border-width: 3px 3px 0 0;
-    border-top-right-radius: 9px;
+    border-width: 2px 2px 0 0;
 }
 
 html[data-admin-theme="emca"] .emca-scanner-corner-bottom-left {
     bottom: 0;
     left: 0;
-    border-width: 0 0 3px 3px;
-    border-bottom-left-radius: 9px;
+    border-width: 0 0 2px 2px;
 }
 
 html[data-admin-theme="emca"] .emca-scanner-corner-bottom-right {
     right: 0;
     bottom: 0;
-    border-width: 0 3px 3px 0;
-    border-bottom-right-radius: 9px;
-}
-
-html[data-admin-theme="emca"] .emca-scanner-line {
-    left: 17%;
-    right: 17%;
-    z-index: 3;
-    background: linear-gradient(90deg, transparent, #ff6872 20%, #ffffff 50%, #ff6872 80%, transparent);
-    box-shadow: 0 0 16px 2px rgba(255, 104, 114, 0.75);
-}
-
-html[data-admin-theme="emca"] .emca-scanner-verdict:not([hidden]) {
-    z-index: 4;
+    border-width: 0 2px 2px 0;
 }
 
 html[data-admin-theme="emca"] .emca-scanner-status:not([hidden]) {
     margin: 0;
-    padding: 10px 12px;
-    border: 1px solid var(--door-border);
-    border-radius: 12px;
-    background: var(--door-surface);
-    color: var(--door-text);
-    font-size: 0.85rem;
-    line-height: 1.45;
+    color: inherit;
 }
 
-html[data-admin-theme="emca"] .emca-scanner-start,
-html[data-admin-theme="emca"] .emca-manual-checkin {
-    display: flex;
-    width: 100%;
-    min-height: 52px;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    border-radius: 14px;
-    font-size: 0.96rem;
-    font-weight: 750;
-}
-
-html[data-admin-theme="emca"] .emca-scanner-start {
-    box-shadow: 0 8px 18px rgba(148, 0, 0, 0.18);
-}
-
-html[data-admin-theme="emca"] .emca-scanner-start[data-scanner-active="true"] {
-    border-color: #323846;
-    background: #323846;
-}
-
-html[data-admin-theme="emca"] .emca-scanner-divider {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    color: var(--door-muted);
-    font-size: 0.75rem;
-    line-height: 1.4;
-    text-align: center;
-}
-
-html[data-admin-theme="emca"] .emca-scanner-divider::before,
-html[data-admin-theme="emca"] .emca-scanner-divider::after {
-    height: 1px;
-    flex: 1 1 auto;
-    background: var(--door-border);
-    content: "";
-}
-
-html[data-admin-theme="emca"] .emca-scanner-panel .mb-3 {
-    margin-bottom: 0 !important;
-}
-
-html[data-admin-theme="emca"] .emca-scanner-panel .form-label {
-    color: var(--door-text);
-    font-size: 0.84rem;
-    font-weight: 650;
-}
-
-html[data-admin-theme="emca"] .emca-scanner-panel .form-control {
-    min-height: 52px;
-    border: 1px solid var(--door-border);
-    border-radius: 14px;
-    background: var(--bs-body-bg);
-    color: var(--door-text);
-    font-size: 1rem;
-}
-
-html[data-admin-theme="emca"][data-bs-theme="dark"] .emca-scanner-panel-icon {
-    background: rgba(255, 95, 105, 0.14);
-    color: #ff7b83;
-}
-
-html[data-admin-theme="emca"][data-bs-theme="dark"] .emca-scanner-ready {
-    border-color: rgba(98, 211, 139, 0.22);
-    background: rgba(98, 211, 139, 0.1);
-    color: #8be0a9;
+html[data-admin-theme="emca"] .door-shell .emca-scanner-stage {
+    margin-top: 0;
 }
 
 @media (min-width: 576px) {
-    html[data-admin-theme="emca"] .door-shell .emca-scanner-stage {
-        width: 100%;
-        height: auto;
-        min-height: 224px;
-        max-height: min(52vh, 26rem);
-        aspect-ratio: 4 / 3;
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-scanner-frame {
-        inset: 50% auto auto 50%;
-        width: min(72%, 18rem);
-        aspect-ratio: 1;
-        transform: translate(-50%, -50%);
-    }
-}
-
-@media (min-width: 576px) and (max-width: 991.98px) {
     html[data-admin-theme="emca"] .door-shell .row > div {
-        max-width: 760px;
-    }
-}
-
-@media (min-width: 992px) {
-    html[data-admin-theme="emca"] .door-shell .row > div {
-        max-width: 760px;
-    }
-
-    html[data-admin-theme="emca"] .emca-door-checkin .card-header {
-        min-height: 52px;
-        padding: 10px 14px;
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-door-checkin .card-body {
-        padding: clamp(16px, 1.6vw, 20px);
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-door-workspace {
-        grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
-        grid-template-rows: auto 1fr;
-        align-items: stretch;
-        gap: clamp(12px, 1.6vw, 16px);
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-door-overview {
-        grid-column: 1;
-        grid-row: 1;
-        padding: clamp(16px, 1.6vw, 18px);
-        border: 1px solid var(--door-border);
-        border-radius: 14px;
-        background: var(--door-surface);
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-door-title {
-        max-width: 14ch;
-        margin-top: 6px;
-        font-size: clamp(1.55rem, 2vw, 2.1rem);
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-door-checkin-intro {
-        margin-top: 8px;
-        font-size: 0.84rem;
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-door-scan {
-        grid-column: 2;
-        grid-row: 1 / span 2;
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-door-scan form,
-    html[data-admin-theme="emca"] .door-shell .emca-scanner-panel {
-        height: 100%;
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-scanner-panel {
-        gap: 10px;
-        padding: clamp(14px, 1.5vw, 16px);
-        border-radius: 16px;
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-scanner-panel-heading {
-        grid-template-columns: 36px minmax(0, 1fr) auto;
-        gap: 8px;
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-scanner-panel-icon {
-        width: 36px;
-        height: 36px;
-        border-radius: 11px;
-        font-size: 1rem;
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-scanner-start,
-    html[data-admin-theme="emca"] .door-shell .emca-manual-checkin,
-    html[data-admin-theme="emca"] .door-shell .emca-scanner-panel .form-control {
-        min-height: 42px;
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-scanner-start,
-    html[data-admin-theme="emca"] .door-shell .emca-manual-checkin {
-        border-radius: 11px;
-        font-size: 0.86rem;
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-scanner-panel .form-control {
-        border-radius: 11px;
-        font-size: 0.9rem;
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-scanner-stage {
-        width: 100%;
-        max-width: 20rem;
-        max-height: min(34vh, 15rem);
-        min-height: 184px;
-        margin-inline: auto;
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-door-arrivals {
-        grid-column: 1;
-        grid-row: 2;
-        align-self: start;
-        margin-top: 0 !important;
-        padding-top: 12px;
-        border-top: 1px solid var(--door-border);
-    }
-}
-
-@media (min-width: 992px) {
-    html[data-admin-theme="emca"] #check-in > .emca-door-checkin {
-        display: flex;
-        height: 34rem;
-        min-height: 34rem;
-        flex-direction: column;
-    }
-
-    html[data-admin-theme="emca"] #check-in > .emca-door-checkin > .card-header {
-        min-height: 48px;
-        padding: 8px 12px;
-    }
-
-    html[data-admin-theme="emca"] #check-in > .emca-door-checkin .card-title {
-        font-size: 1rem;
-    }
-
-    html[data-admin-theme="emca"] #check-in > .emca-door-checkin > .card-body {
-        display: flex;
-        min-height: 0;
-        flex: 1 1 auto;
-        flex-direction: column;
-        overflow-y: auto;
-        padding: 12px;
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-door-checkin-intro {
-        margin: 0 0 8px;
-        font-size: 0.8rem;
-        line-height: 1.35;
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-scanner-panel {
-        gap: 6px;
-        padding: 10px;
-        border-radius: 14px;
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-scanner-panel-heading {
-        grid-template-columns: 32px minmax(0, 1fr) auto;
-        gap: 8px;
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-scanner-panel-icon {
-        width: 32px;
-        height: 32px;
-        border-radius: 10px;
-        font-size: 0.9rem;
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-scanner-eyebrow {
-        font-size: 0.82rem;
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-scanner-instruction {
-        font-size: 0.68rem;
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-scanner-ready {
-        gap: 4px;
-        padding: 4px 7px;
-        font-size: 0.64rem;
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-scanner-stage {
-        width: min(100%, 11rem);
-        height: auto;
-        min-height: 0;
-        max-height: 8.25rem;
-        margin-inline: auto;
-        aspect-ratio: 4 / 3;
-        border-radius: 14px;
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-scanner-frame {
-        inset: 50% auto auto 50%;
-        width: min(72%, 7rem);
-        aspect-ratio: 1;
-        transform: translate(-50%, -50%);
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-scanner-placeholder {
-        gap: 4px;
-        padding: 8px;
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-scanner-placeholder-icon {
-        width: 38px;
-        height: 38px;
-        border-radius: 12px;
-        font-size: 1.1rem;
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-scanner-placeholder strong {
-        font-size: 0.82rem;
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-scanner-placeholder > span:last-child {
-        font-size: 0.68rem;
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-scanner-start,
-    html[data-admin-theme="emca"] #check-in .emca-manual-checkin,
-    html[data-admin-theme="emca"] #check-in .emca-scanner-panel .form-control {
-        min-height: 38px;
-        border-radius: 10px;
-        font-size: 0.8rem;
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-scanner-panel .form-label {
-        margin-bottom: 0.25rem;
-        font-size: 0.75rem;
-    }
-
-    html[data-admin-theme="emca"] #check-in .emca-scanner-divider {
-        gap: 6px;
-        font-size: 0.68rem;
-    }
-
-    html[data-admin-theme="emca"] #check-in .card-body > .mt-3 {
-        margin-top: auto !important;
-    }
-}
-
-html[data-admin-theme="emca"] #check-in > .emca-door-checkin {
-    border-radius: 14px;
-    box-shadow: 0 2px 10px rgba(20, 25, 38, 0.06);
-}
-
-html[data-admin-theme="emca"] #check-in .emca-scanner-panel {
-    border-radius: 12px;
-    background: var(--bs-body-bg);
-    box-shadow: none;
-}
-
-html[data-admin-theme="emca"] #check-in .emca-scanner-panel-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--door-muted);
-    font-size: 0.95rem;
-}
-
-html[data-admin-theme="emca"] #check-in .emca-scanner-panel-heading {
-    grid-template-columns: 32px minmax(0, 1fr) auto;
-    gap: 8px;
-}
-
-html[data-admin-theme="emca"] #check-in .emca-scanner-ready {
-    border-color: var(--door-border);
-    background: transparent;
-    color: var(--door-muted);
-}
-
-html[data-admin-theme="emca"] #check-in .emca-scanner-ready > span {
-    background: #7b858f;
-}
-
-html[data-admin-theme="emca"] #check-in .emca-scanner-stage {
-    border-color: rgba(255, 255, 255, 0.12);
-    border-radius: 12px;
-    background: #272d35;
-    box-shadow: none;
-}
-
-html[data-admin-theme="emca"] #check-in .emca-scanner-placeholder {
-    gap: 5px;
-    padding: 10px;
-}
-
-html[data-admin-theme="emca"] #check-in .emca-scanner-placeholder-icon {
-    width: 38px;
-    height: 38px;
-    margin-bottom: 0;
-    border-color: transparent;
-    border-radius: 8px;
-    background: transparent;
-    color: rgba(255, 255, 255, 0.78);
-    font-size: 1.2rem;
-}
-
-html[data-admin-theme="emca"] #check-in .emca-scanner-corner {
-    width: 18px;
-    height: 18px;
-    border-color: rgba(255, 255, 255, 0.82);
-    filter: none;
-}
-
-html[data-admin-theme="emca"] #check-in .emca-scanner-line {
-    top: 50%;
-    height: 1px;
-    transform: translateY(-50%);
-    animation: none;
-    background: rgba(255, 255, 255, 0.62);
-    box-shadow: none;
-}
-
-html[data-admin-theme="emca"] #check-in .emca-scanner-start {
-    border-color: #4a525c;
-    background: #4a525c;
-    box-shadow: none;
-    color: #ffffff;
-}
-
-html[data-admin-theme="emca"] #check-in .emca-scanner-start[data-scanner-active="true"] {
-    border-color: #353c45;
-    background: #353c45;
-}
-
-html[data-admin-theme="emca"] #check-in .emca-scanner-verdict i {
-    font-size: 3.5rem;
-    filter: none;
-}
-
-@media (max-width: 575.98px) {
-    html[data-admin-theme="emca"] .emca-door-checkin .card-body {
-        padding: 14px;
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-door-workspace {
-        gap: 12px;
-    }
-
-    html[data-admin-theme="emca"] .door-shell .emca-door-arrivals {
-        margin-top: 0 !important;
-    }
-
-    html[data-admin-theme="emca"] .emca-door-checkin-intro {
-        margin-bottom: 12px;
-        font-size: 0.875rem;
-    }
-
-    html[data-admin-theme="emca"] .emca-scanner-panel {
-        gap: 12px;
-        padding: 12px;
-        border-radius: 16px;
-    }
-
-    html[data-admin-theme="emca"] .emca-scanner-panel-heading {
-        grid-template-columns: 40px minmax(0, 1fr);
-        gap: 10px;
-    }
-
-    html[data-admin-theme="emca"] .emca-scanner-panel-icon {
-        width: 40px;
-        height: 40px;
-        border-radius: 12px;
-    }
-
-    html[data-admin-theme="emca"] .emca-scanner-ready {
-        grid-column: 2;
-        justify-self: start;
-        margin-top: -5px;
-    }
-
-    html[data-admin-theme="emca"] .emca-scanner-stage {
-        width: 100%;
-        height: auto;
-        min-height: 192px;
-        max-height: 42svh;
-        aspect-ratio: 4 / 3;
-    }
-
-    html[data-admin-theme="emca"] .emca-scanner-frame {
-        inset: 50% auto auto 50%;
-        width: min(72%, 16rem);
-        aspect-ratio: 1;
-        transform: translate(-50%, -50%);
-    }
-
-    html[data-admin-theme="emca"] .emca-scanner-corner {
-        width: 20px;
-        height: 20px;
-    }
-}
-
-@media (max-width: 359.98px) {
-    html[data-admin-theme="emca"] .emca-door-checkin .card-body {
-        padding: 12px;
-    }
-
-    html[data-admin-theme="emca"] .emca-scanner-panel {
-        gap: 10px;
-        padding: 10px;
-    }
-
-    html[data-admin-theme="emca"] .emca-scanner-stage {
-        min-height: 180px;
-    }
-}
-
-@media (max-height: 560px) and (orientation: landscape) {
-    html[data-admin-theme="emca"] .emca-scanner-stage {
-        width: min(100%, 27.5rem);
-        height: clamp(10rem, 42svh, 16rem);
-        margin-inline: auto;
-        min-height: 0;
-        max-height: none;
-        aspect-ratio: auto;
-    }
-
-    html[data-admin-theme="emca"] .emca-scanner-frame {
-        inset: 50% auto auto 50%;
-        width: auto;
-        height: min(72%, 12rem);
-        aspect-ratio: 1;
-        transform: translate(-50%, -50%);
-    }
-
-    html[data-admin-theme="emca"] .emca-scanner-corner {
-        width: 20px;
-        height: 20px;
+        max-width: 960px;
     }
 }
 

@@ -70,7 +70,7 @@
     @else
         <div class="card">
             <div class="card-header"><h6 class="card-title mb-0">{{ __('Your upcoming events') }}</h6></div>
-            <div class="table-responsive">
+            <div class="table-responsive" data-simplebar>
                 <table class="table align-middle mb-0">
                     <thead>
                         <tr>
@@ -123,7 +123,7 @@
                             <label class="form-label" for="buy-package-event">{{ __('Which event is it for?') }}</label>
                             <select class="form-select" id="buy-package-event" data-buy-package-event>
                                 @foreach ($events as $event)
-                                    <option value="{{ route('events.package.store', $event) }}" @selected($event->id === $selectedEventId)>
+                                    <option value="{{ route('events.package.store', $event) }}" @selected($event->public_id === $selectedEventId || (string) $event->id === (string) $selectedEventId)>
                                         {{ $event->title }} · {{ $event->event_date->translatedFormat('d M Y') }}{{ $event->hasPackage() ? ' · '.__('has :name', ['name' => $event->package?->name ?? __('a package')]) : '' }}
                                     </option>
                                 @endforeach

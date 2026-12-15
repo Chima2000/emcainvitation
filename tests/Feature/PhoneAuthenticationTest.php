@@ -2,6 +2,8 @@
 
 use App\Models\Event;
 use App\Models\User;
+use App\PaymentMethod;
+use App\SubscriptionPeriod;
 use App\UserRole;
 use Database\Seeders\SuperAdminSeeder;
 
@@ -12,7 +14,8 @@ test('the sign-in form asks for a phone number that starts with 0', function () 
         ->assertSee('name="phone"', false)
         ->assertSee('jumuika-phone-flag', false)
         ->assertSee('0692586046', false)
-        ->assertSee(__('Enter the number you use to sign in. It starts with 0, for example 0692586046.'), false)
+        ->assertDontSee(__('Enter the number you use to sign in. It starts with 0, for example 0692586046.'), false)
+        ->assertDontSee(__('Use more than 8 characters, with an uppercase letter, a number, and a symbol.'), false)
         ->assertSee('data-password-toggle', false)
         ->assertSee(__('Show password'), false)
         ->assertDontSee('name="email"', false);
@@ -48,8 +51,19 @@ test('registration stores a host and ignores a submitted role', function () {
         'email' => 'amina@example.com',
         'password' => 'Secret@12',
         'password_confirmation' => 'Secret@12',
+        'terms' => '1',
         'role' => UserRole::SuperAdmin->value,
-    ])->assertRedirect(route('profile.edit'));
+    ])->assertRedirect(route('register.subscription'));
+
+    expect(session('pending_registration.phone'))->toBe('+255712345678')
+        ->and(session('pending_registration.email'))->toBe('amina@example.com')
+        ->and(User::query()->count())->toBe(0);
+
+    $this->post(route('register.subscription.payment'), [
+        'period' => SubscriptionPeriod::Week->value,
+        'method' => PaymentMethod::Mpesa->value,
+        'reference' => 'QK71PHONEAUTH',
+    ])->assertRedirect(route('subscription.index'));
 
     $user = User::query()->where('phone', '+255712345678')->first();
 
@@ -70,6 +84,7 @@ test('registration rejects a phone number with an invalid length', function () {
             'email' => 'amina@example.com',
             'password' => 'Secret@12',
             'password_confirmation' => 'Secret@12',
+            'terms' => '1',
         ])
         ->assertRedirect(route('register'))
         ->assertSessionHasErrors([
@@ -87,6 +102,13 @@ test('a host signs in with the local number and the password used at registratio
         'email' => 'amina@example.com',
         'password' => 'Secret@12',
         'password_confirmation' => 'Secret@12',
+        'terms' => '1',
+    ]);
+
+    $this->post(route('register.subscription.payment'), [
+        'period' => SubscriptionPeriod::Week->value,
+        'method' => PaymentMethod::Mpesa->value,
+        'reference' => 'QK71SIGNINREG',
     ]);
 
     $user = User::query()->where('phone', '+255712345678')->firstOrFail();
@@ -96,9 +118,12 @@ test('a host signs in with the local number and the password used at registratio
     $this->post(route('login'), [
         'phone' => '0712345678',
         'password' => 'Secret@12',
-    ])->assertRedirect(route('profile.edit'));
+    ])->assertRedirect(route('dashboard'));
 
     $this->assertAuthenticatedAs($user);
+
+    $this->get(route('dashboard'))
+        ->assertRedirect(route('subscription.index'));
 });
 
 test('sign-in rejects the international number', function () {
@@ -158,7 +183,8 @@ test('sign-in rejects a wrong password', function () {
         ->assertRedirect(route('login'))
         ->assertSessionHasErrors([
             'phone' => __('These credentials do not match our records.'),
-        ]);
+        ])
+        ->assertSessionMissing('status');
 
     $this->assertGuest();
 });
@@ -179,7 +205,10 @@ test('a host signs in on the overview even after opening another page', function
 
     $this->get(route('dashboard'))
         ->assertOk()
-        ->assertSee(__('Overview'), false);
+        ->assertSee(__('Overview'), false)
+        ->assertSee('data-emca-swal-icon="success"', false)
+        ->assertSee('data-emca-swal-title="'.e(__('Successful')).'"', false)
+        ->assertSee(__('Successfully logged in.'), false);
 });
 
 test('the seeded super admin signs in with 0692586046 and opens the admin dashboard', function () {
@@ -188,7 +217,8 @@ test('the seeded super admin signs in with 0692586046 and opens the admin dashbo
     $this->post(route('login'), [
         'phone' => '0692586046',
         'password' => 'Chima@97!',
-    ])->assertRedirect(route('admin.dashboard'));
+    ])->assertRedirect(route('admin.dashboard'))
+        ->assertSessionHas('status', __('Successfully logged in.'));
 
     $admin = User::query()->where('phone', '+255692586046')->first();
 

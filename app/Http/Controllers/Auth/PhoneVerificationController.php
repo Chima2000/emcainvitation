@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\VerifyPhoneRequest;
 use App\Models\User;
 use App\Support\OneTimeCode;
+use App\Support\PendingHostSignup;
 use App\Support\SystemSettings;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -17,9 +18,9 @@ use Illuminate\Support\Facades\RateLimiter;
 
 class PhoneVerificationController extends Controller
 {
-    public function show(Request $request): View|RedirectResponse
+    public function show(Request $request, PendingHostSignup $pendingHostSignup): View|RedirectResponse
     {
-        $pending = $this->pendingRegistration($request);
+        $pending = $pendingHostSignup->details($request);
 
         if ($pending === null) {
             return redirect()->route('register');
@@ -31,9 +32,13 @@ class PhoneVerificationController extends Controller
         ]);
     }
 
-    public function store(VerifyPhoneRequest $request, OneTimeCode $oneTimeCode, RegisterHost $registerHost): RedirectResponse
-    {
-        $pending = $this->pendingRegistration($request);
+    public function store(
+        VerifyPhoneRequest $request,
+        OneTimeCode $oneTimeCode,
+        RegisterHost $registerHost,
+        PendingHostSignup $pendingHostSignup,
+    ): RedirectResponse {
+        $pending = $pendingHostSignup->details($request);
 
         if ($pending === null) {
             return redirect()->route('register');
@@ -44,25 +49,33 @@ class PhoneVerificationController extends Controller
         }
 
         if (User::query()->where('phone', $pending['phone'])->orWhere('email', $pending['email'])->exists()) {
-            $request->session()->forget(RegisteredUserController::PendingRegistration);
+            $pendingHostSignup->forget($request);
 
             return redirect()->route('login')->withErrors(['phone' => __('An account with this phone number or email already exists. Sign in instead.')]);
         }
 
+        if (PendingHostSignup::paymentRequiredBeforeAccount()) {
+            $pendingHostSignup->markVerified($request);
+
+            return redirect()
+                ->route('register.subscription')
+                ->with('status', __('Your phone number is verified. Pay for a subscription to create your account.'));
+        }
+
         $user = $registerHost->handle($pending, phoneVerified: true);
 
-        $request->session()->forget(RegisteredUserController::PendingRegistration);
+        $pendingHostSignup->forget($request);
         Auth::login($user);
         $request->session()->regenerate();
 
         return redirect()
-            ->route('profile.edit')
+            ->route('dashboard')
             ->with('status', __('Your phone number is verified and your account is active.'));
     }
 
-    public function resend(Request $request, SendVerificationCode $sendVerificationCode): RedirectResponse
+    public function resend(Request $request, SendVerificationCode $sendVerificationCode, PendingHostSignup $pendingHostSignup): RedirectResponse
     {
-        $pending = $this->pendingRegistration($request);
+        $pending = $pendingHostSignup->details($request);
 
         if ($pending === null) {
             return redirect()->route('register');
@@ -83,15 +96,5 @@ class PhoneVerificationController extends Controller
         RateLimiter::hit($throttleKey, 60);
 
         return back()->with('status', __('A new code is on its way.'));
-    }
-
-    /**
-     * @return array{first_name: string, last_name: string, phone: string, email: string, password: string}|null
-     */
-    private function pendingRegistration(Request $request): ?array
-    {
-        $pending = $request->session()->get(RegisteredUserController::PendingRegistration);
-
-        return is_array($pending) ? $pending : null;
     }
 }

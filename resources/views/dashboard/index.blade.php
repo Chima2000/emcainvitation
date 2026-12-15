@@ -37,6 +37,9 @@
             <x-dashboard-stat icon="fi-sr-coins" tone="grey" prefix="TZS" :value="number_format($stats['budgeted_expenses'])" :label="__('Planned event costs')" />
         </div>
         <div class="col-sm-6 col-xl-4">
+            <x-dashboard-stat icon="fi-sr-paper-plane" tone="soft" :value="number_format($stats['messages'])" :label="__('Messages prepared')" />
+        </div>
+        <div class="col-sm-6 col-xl-4">
             <div class="card emca-wallet-card">
                 <div class="card-body d-flex flex-column">
                     <div class="d-flex justify-content-between align-items-start mb-3">
@@ -57,6 +60,26 @@
                 </div>
             </div>
         </div>
+        @if (! auth()->user()->isLead() && $stats['messages'] > 0)
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between">
+                        <div>
+                            <h6 class="mb-1">{{ __('Outbound messages') }}</h6>
+                            <p class="mb-0 text-body">
+                                {{ __(':delivered delivered · :queued queued · :failed failed · TZS :charged from the wallet', [
+                                    'delivered' => number_format($stats['messages_delivered']),
+                                    'queued' => number_format($stats['messages_queued']),
+                                    'failed' => number_format($stats['messages_failed']),
+                                    'charged' => number_format($stats['messages_charged']),
+                                ]) }}
+                            </p>
+                        </div>
+                        <a href="{{ route('messages.index') }}" class="btn btn-outline-primary waves-effect">{{ __('Open message report') }}</a>
+                    </div>
+                </div>
+            </div>
+        @endif
 
         <div class="col-xxl-7 col-lg-6">
             <div class="card">
@@ -115,13 +138,13 @@
             </div>
         </div>
 
-        <div class="col-xxl-4 col-lg-5">
+        <div class="col-lg-4">
             <div class="card">
                 <div class="card-header d-flex align-items-center justify-content-between border-0 pb-0">
                     <h6 class="card-title mb-0">{{ __('Recent guests') }}</h6>
                     <a href="{{ route('events.index') }}" class="btn-link">{{ __('View all') }}</a>
                 </div>
-                <div class="card-body pb-3">
+                <div class="card-body pb-3 emca-scroll-card" data-simplebar>
                     <ul class="list-group list-group-hover list-group-smooth list-group-unlined list-group-outer">
                         @forelse ($recentGuests as $guest)
                             <li class="list-group-item d-flex justify-content-between align-items-center">
@@ -147,13 +170,13 @@
             </div>
         </div>
 
-        <div class="col-12">
+        <div class="col-lg-8">
             <div class="card overflow-hidden">
                 <div class="card-header d-flex flex-wrap gap-3 align-items-center justify-content-between border-0 pb-0">
                     <h6 class="card-title mb-0">{{ __('Your events') }}</h6>
                     <a href="{{ route('events.index') }}" class="btn btn-sm btn-outline-light btn-shadow waves-effect">{{ __('All events') }}</a>
                 </div>
-                <div class="card-body px-3 pt-2 pb-2">
+                <div class="card-body px-3 pt-2 pb-2 emca-scroll-card" data-simplebar>
                     <div class="table-responsive">
                         <table class="table display table-row-rounded mb-0">
                             <thead class="table-light">
@@ -184,7 +207,7 @@
                                         <td class="text-nowrap">{{ $recentEvent->event_date->timezone(config('app.timezone'))->translatedFormat('j M Y') }}</td>
                                         <td>{{ number_format($recentEvent->guests_count) }}</td>
                                         <td class="text-nowrap">
-                                            <a href="{{ route('events.show', $recentEvent) }}#budget">TZS {{ number_format($recentEvent->expense_total ?? 0) }}</a>
+                                            <a href="{{ $recentEvent->moduleEnabled('budget') ? route('events.budget.index', $recentEvent) : route('events.show', $recentEvent) }}">TZS {{ number_format($recentEvent->expense_total ?? 0) }}</a>
                                         </td>
                                         <td class="text-end">
                                             <span @class([

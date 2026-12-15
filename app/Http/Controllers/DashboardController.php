@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\BudgetKind;
+use App\MessageStatus;
 use App\Models\BudgetItem;
 use App\Models\Event;
 use App\Models\Guest;
+use App\Models\OutboundMessage;
 use App\Models\Pledge;
 use App\PledgeStatus;
 use App\RsvpStatus;
@@ -39,6 +41,24 @@ class DashboardController extends Controller
             ->whereIn('event_id', $eventIds)
             ->where('kind', BudgetKind::Expense)
             ->sum('amount');
+
+        $outbound = OutboundMessage::query()
+            ->whereIn('event_id', $eventIds)
+            ->selectRaw('status, count(*) as total, coalesce(sum(cost), 0) as charged')
+            ->groupBy('status')
+            ->get()
+            ->mapWithKeys(function (OutboundMessage $message): array {
+                $status = $message->status instanceof MessageStatus
+                    ? $message->status->value
+                    : (string) $message->status;
+
+                return [$status => [
+                    'total' => (int) $message->getAttribute('total'),
+                    'charged' => (int) $message->getAttribute('charged'),
+                ]];
+            });
+        $messagesTotal = (int) $outbound->sum('total');
+        $messagesCharged = (int) $outbound->sum('charged');
 
         $guestsByMonth = Guest::query()
             ->whereIn('event_id', $eventIds)
@@ -114,9 +134,9 @@ class DashboardController extends Controller
                 ->withCount('guests')
                 ->withSum(['budgetItems as expense_total' => fn ($query) => $query->where('kind', BudgetKind::Expense)], 'amount')
                 ->orderByDesc('id')
-                ->take(2)
+                ->take(12)
                 ->get(),
-            'recentGuests' => Guest::query()->whereIn('event_id', $eventIds)->with('event:id,title')->latest()->limit(6)->get(),
+            'recentGuests' => Guest::query()->whereIn('event_id', $eventIds)->with('event:id,public_id,title')->latest()->limit(15)->get(),
             'eventTypes' => $eventTypes,
             'rsvp' => $rsvp,
             'stats' => [
@@ -133,6 +153,11 @@ class DashboardController extends Controller
                 'pledged' => $pledged,
                 'pledged_this_month' => $thisMonth['pledges'],
                 'budgeted_expenses' => $budgetedExpenses,
+                'messages' => $messagesTotal,
+                'messages_delivered' => (int) ($outbound[MessageStatus::Delivered->value]['total'] ?? 0),
+                'messages_failed' => (int) ($outbound[MessageStatus::Failed->value]['total'] ?? 0),
+                'messages_queued' => (int) ($outbound[MessageStatus::Queued->value]['total'] ?? 0),
+                'messages_charged' => $messagesCharged,
             ],
             'trends' => [
                 'events' => $this->percentChange($thisMonth['events'], $lastMonth['events']),

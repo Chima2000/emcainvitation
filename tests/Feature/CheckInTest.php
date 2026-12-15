@@ -9,7 +9,7 @@ test('the door card can scan an invitation code', function () {
     $event = Event::factory()->for($host)->create();
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.door', $event))
         ->assertOk()
         ->assertSee('data-scanner-start', false)
         ->assertSee('data-check-in-code', false)
@@ -21,10 +21,10 @@ test('the door card can scan an invitation code', function () {
         ->assertSee('data-scanner-line', false)
         ->assertSee('data-scanner-verdict', false)
         ->assertSee('emca-scanner-line', false)
-        ->assertSee(__('Scan'))
+        ->assertSee(__('Open camera'))
         ->assertSee(__('Refresh'))
-        ->assertSee(__('Show arrivals'))
-        ->assertSee('id="door-arrivals" hidden', false);
+        ->assertSee(__('Recent arrivals'))
+        ->assertSee(__('Card number or code'));
 });
 
 test('the door arrival list keeps guests after the fifth behind next', function () {
@@ -38,7 +38,7 @@ test('the door arrival list keeps guests after the fifth behind next', function 
         ]);
     }
 
-    $page = $this->actingAs($host)->get(route('events.show', $event));
+    $page = $this->actingAs($host)->get(route('events.door', $event));
 
     $page->assertOk()
         ->assertSee(__('Next'), false)
@@ -47,7 +47,7 @@ test('the door arrival list keeps guests after the fifth behind next', function 
         ->assertSee('Arrival 1')
         ->assertSee('Arrival 6');
 
-    expect($page->getContent())->toMatch('/data-door-arrival\s+hidden\s*>\s*Arrival 6/');
+    expect($page->getContent())->toMatch('/data-door-arrival\s+hidden[\s\S]*?Arrival 6/');
 });
 
 test('scanning an invitation address checks that guest in once', function () {
@@ -59,7 +59,7 @@ test('scanning an invitation address checks that guest in once', function () {
         ->post(route('events.check-ins.store', $event), [
             'code' => route('invitations.show', $guest->token),
         ])
-        ->assertRedirect(route('events.show', $event).'#check-in')
+        ->assertRedirect(route('events.door', $event))
         ->assertSessionHas('door_message')
         ->assertSessionHas('check_in', 'verified')
         ->assertSessionMissing('status');
@@ -73,7 +73,7 @@ test('scanning an invitation address checks that guest in once', function () {
     $this->post(route('events.check-ins.store', $event), [
         'code' => $guest->serial,
     ])
-        ->assertRedirect(route('events.show', $event).'#check-in')
+        ->assertRedirect(route('events.door', $event))
         ->assertSessionHas('door_message')
         ->assertSessionHas('check_in', 'denied')
         ->assertSessionMissing('error');
@@ -97,7 +97,7 @@ test('the typed card number admits only that guest', function () {
         ->post(route('events.check-ins.store', $event), [
             'code' => ' em-100111 ',
         ])
-        ->assertRedirect(route('events.show', $event).'#check-in')
+        ->assertRedirect(route('events.door', $event))
         ->assertSessionHas('door_message')
         ->assertSessionMissing('status');
 
@@ -115,7 +115,7 @@ test('a scanned invitation code admits only that guest', function () {
         ->post(route('events.check-ins.store', $event), [
             'code' => route('invitations.show', $asha->token),
         ])
-        ->assertRedirect(route('events.show', $event).'#check-in')
+        ->assertRedirect(route('events.door', $event))
         ->assertSessionHas('door_message')
         ->assertSessionMissing('status');
 
@@ -140,7 +140,7 @@ test('a different card, a partial number, or a name does not admit a guest', fun
         ->post(route('events.check-ins.store', $event), [
             'code' => $code,
         ])
-        ->assertRedirect(route('events.show', $event).'#check-in')
+        ->assertRedirect(route('events.door', $event))
         ->assertSessionHas('door_message')
         ->assertSessionHas('check_in', 'denied')
         ->assertSessionMissing('error');
@@ -203,7 +203,7 @@ test('the door shows a verification or denial alert', function () {
         ])
         ->assertOk()
         ->assertSee('data-door-result="verified"', false)
-        ->assertSee('alert alert-success', false)
+        ->assertSee('emca-door-result--verified', false)
         ->assertDontSee('data-emca-dismiss', false)
         ->assertSee($verified, false);
 
@@ -213,7 +213,7 @@ test('the door shows a verification or denial alert', function () {
         ])
         ->assertOk()
         ->assertSee('data-door-result="denied"', false)
-        ->assertSee('alert alert-danger', false)
+        ->assertSee('emca-door-result--denied', false)
         ->assertDontSee('data-emca-dismiss', false)
         ->assertSee(__(':name already used this card at :time.', [
             'name' => 'Asha Mushi',

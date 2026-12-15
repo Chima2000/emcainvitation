@@ -4,6 +4,7 @@ namespace App\Http\Requests\Auth;
 
 use App\Http\Requests\Concerns\NormalizesPhoneInput;
 use App\PhoneInput;
+use App\Rules\CloudflareTurnstile;
 use App\Rules\TanzanianPhoneNumber;
 use App\Support\TanzanianPhone;
 use Illuminate\Auth\Events\Lockout;
@@ -33,6 +34,7 @@ class LoginRequest extends FormRequest
             'phone' => ['required', 'string', new TanzanianPhoneNumber(PhoneInput::Local)],
             'password' => ['required', Password::defaults()],
             'remember' => ['sometimes', 'boolean'],
+            'cf-turnstile-response' => [new CloudflareTurnstile],
         ];
     }
 

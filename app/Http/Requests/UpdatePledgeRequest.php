@@ -7,6 +7,7 @@ use App\PledgeStatus;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class UpdatePledgeRequest extends StorePledgeRequest
 {
@@ -44,7 +45,14 @@ class UpdatePledgeRequest extends StorePledgeRequest
         $pledge = $this->route('pledge');
 
         if ($pledge instanceof Pledge && ! $this->isStatusChange()) {
-            session()->flash('pledge_edit', $pledge->getKey());
+            session()->flash('pledge_edit', $pledge->getRouteKey());
+
+            throw (new ValidationException($validator))
+                ->errorBag($this->errorBag)
+                ->redirectTo(route('events.pledges.index', [
+                    'event' => $this->route('event'),
+                    'edit' => $pledge->getRouteKey(),
+                ]));
         }
 
         parent::failedValidation($validator);

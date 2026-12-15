@@ -2,12 +2,10 @@
 
 namespace App\Http\Requests;
 
-use App\EventStatus;
 use App\Models\Event;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Carbon;
-use Illuminate\Validation\Rule;
 
 class UpdateEventRequest extends StoreEventRequest
 {
@@ -25,7 +23,6 @@ class UpdateEventRequest extends StoreEventRequest
     {
         $rules = parent::rules();
         $rules['event_date'] = ['required', 'date', $this->notBeforeTodayUnlessUnchanged()];
-        $rules['status'] = ['required', Rule::enum(EventStatus::class)];
 
         return $rules;
     }

@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Event;
+use App\Models\InvitationTemplate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -46,9 +48,36 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function invitationDesignForm(Event $event, ?InvitationTemplate $template = null, array $overrides = []): array
 {
-    // ..
+    $template ??= $event->template;
+    $design = $template?->design() ?? InvitationTemplate::defaultDesign();
+
+    return [
+        'title' => $event->title,
+        'type' => $event->type->slug,
+        'host_name' => $event->host_name,
+        'host_name_is_organization' => $event->host_name_is_organization ? '1' : '0',
+        'partner_name' => $event->partner_name,
+        'kicker' => $event->kicker ?? '',
+        'venue' => $event->venue,
+        'event_date' => $event->event_date->timezone(config('app.timezone'))->format('Y-m-d\TH:i'),
+        'status' => $event->status->value,
+        'invitation_template_id' => $template?->id,
+        'paper' => $design['paper'],
+        'ink' => $design['ink'],
+        'accent' => $design['accent'],
+        'font' => $design['font']->value,
+        'layout' => $design['layout']->value,
+        'headline' => $event->headline ?? '',
+        'message' => $event->message ?? '',
+        'dress_code' => $event->dress_code ?? '',
+        ...$overrides,
+    ];
 }
 
 /**
@@ -82,4 +111,17 @@ function lastSentSmsCode(): string
     preg_match('/\b(\d{6})\b/', lastSentSms()['text'], $matches);
 
     return $matches[1];
+}
+
+/**
+ * Complete the door-staff SMS OTP challenge for the current test session.
+ */
+function unlockDoorStaff(string $token): void
+{
+    fakeSmsGateway();
+
+    test()->post(route('doors.otp.send', $token))->assertRedirect(route('doors.show', $token));
+    test()->post(route('doors.otp.verify', $token), [
+        'code' => lastSentSmsCode(),
+    ])->assertRedirect(route('doors.show', $token));
 }

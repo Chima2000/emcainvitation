@@ -1,0 +1,354 @@
+{
+    "AE": [
+        "الإمارات"
+    ],
+    "AF": [
+        "افغانستان"
+    ],
+    "AL": [
+        "Shqipëri"
+    ],
+    "AM": [
+        "Հայաստան"
+    ],
+    "AT": [
+        "Österreich"
+    ],
+    "AZ": [
+        "Azərbaycan"
+    ],
+    "BA": [
+        "Bosna i Hercegovina"
+    ],
+    "BD": [
+        "বাংলাদেশ"
+    ],
+    "BE": [
+        "België \/ Belgique"
+    ],
+    "BH": [
+        "البحرين"
+    ],
+    "BJ": [
+        "Bénin"
+    ],
+    "BN": [
+        "Brunei Darussalam"
+    ],
+    "BR": [
+        "Brasil"
+    ],
+    "BS": [
+        "Bahamas"
+    ],
+    "BT": [
+        "འབྲུག"
+    ],
+    "BY": [
+        "Беларусь"
+    ],
+    "CD": [
+        "DR Congo",
+        "République démocratique du Congo"
+    ],
+    "CF": [
+        "République centrafricaine"
+    ],
+    "CG": [
+        "Republic of the Congo",
+        "République du Congo"
+    ],
+    "CH": [
+        "Schweiz"
+    ],
+    "CI": [
+        "Côte d'Ivoire"
+    ],
+    "CM": [
+        "Cameroun"
+    ],
+    "CN": [
+        "中国"
+    ],
+    "CV": [
+        "Cabo Verde"
+    ],
+    "CY": [
+        "Κύπρος"
+    ],
+    "CZ": [
+        "Czechia",
+        "Česko"
+    ],
+    "DE": [
+        "Deutschland"
+    ],
+    "DJ": [
+        "جيبوتي"
+    ],
+    "DK": [
+        "Danmark"
+    ],
+    "DO": [
+        "República Dominicana"
+    ],
+    "DZ": [
+        "الجزائر"
+    ],
+    "EE": [
+        "Eesti"
+    ],
+    "EG": [
+        "مصر"
+    ],
+    "ER": [
+        "ኤርትራ"
+    ],
+    "ES": [
+        "España"
+    ],
+    "ET": [
+        "ኢትዮጵያ"
+    ],
+    "FI": [
+        "Suomi"
+    ],
+    "FJ": [
+        "Fiji"
+    ],
+    "GE": [
+        "საქართველო"
+    ],
+    "GM": [
+        "Gambia"
+    ],
+    "GN": [
+        "Guinée"
+    ],
+    "GQ": [
+        "Guinea Ecuatorial"
+    ],
+    "GR": [
+        "Ελλάδα"
+    ],
+    "GW": [
+        "Guiné-Bissau"
+    ],
+    "HK": [
+        "Hong Kong",
+        "香港"
+    ],
+    "HR": [
+        "Hrvatska"
+    ],
+    "HT": [
+        "Haïti"
+    ],
+    "HU": [
+        "Magyarország"
+    ],
+    "IE": [
+        "Éire"
+    ],
+    "IL": [
+        "ישראל"
+    ],
+    "IN": [
+        "भारत"
+    ],
+    "IQ": [
+        "العراق"
+    ],
+    "IR": [
+        "ایران"
+    ],
+    "IS": [
+        "Ísland"
+    ],
+    "IT": [
+        "Italia"
+    ],
+    "JO": [
+        "الأردن"
+    ],
+    "JP": [
+        "日本"
+    ],
+    "KG": [
+        "Кыргыз Республикасы"
+    ],
+    "KH": [
+        "កម្ពុជា"
+    ],
+    "KM": [
+        "Comores"
+    ],
+    "KP": [
+        "조선민주주의인민공화국"
+    ],
+    "KR": [
+        "대한민국"
+    ],
+    "KW": [
+        "الكويت"
+    ],
+    "KZ": [
+        "Қазақстан"
+    ],
+    "LA": [
+        "ສາທາລະນະລັດ ປະຊາທິປະໄຕ ປະຊາຊົນລາວ"
+    ],
+    "LB": [
+        "لبنان"
+    ],
+    "LK": [
+        "ශ්‍රී ලංකාව"
+    ],
+    "LT": [
+        "Lietuva"
+    ],
+    "LV": [
+        "Latvija"
+    ],
+    "LY": [
+        "ليبيا"
+    ],
+    "MA": [
+        "المغرب"
+    ],
+    "ME": [
+        "Crna Gora"
+    ],
+    "MG": [
+        "Madagasikara"
+    ],
+    "MK": [
+        "Северна Македонија"
+    ],
+    "MM": [
+        "မြန်မာ"
+    ],
+    "MN": [
+        "Монгол"
+    ],
+    "MR": [
+        "موريتانيا"
+    ],
+    "MU": [
+        "Maurice"
+    ],
+    "MV": [
+        "ދިވެހިރާއްޖެ"
+    ],
+    "MX": [
+        "México"
+    ],
+    "MZ": [
+        "Moçambique"
+    ],
+    "NL": [
+        "Nederland"
+    ],
+    "NO": [
+        "Norge"
+    ],
+    "NP": [
+        "नेपाल"
+    ],
+    "NZ": [
+        "Aotearoa New Zealand"
+    ],
+    "OM": [
+        "عُمان"
+    ],
+    "PA": [
+        "Panamá"
+    ],
+    "PE": [
+        "Perú"
+    ],
+    "PH": [
+        "Pilipinas"
+    ],
+    "PK": [
+        "پاکستان"
+    ],
+    "PL": [
+        "Polska"
+    ],
+    "PS": [
+        "فلسطين"
+    ],
+    "QA": [
+        "قطر"
+    ],
+    "RO": [
+        "România"
+    ],
+    "RS": [
+        "Србија"
+    ],
+    "RU": [
+        "Россия"
+    ],
+    "SA": [
+        "المملكة العربية السعودية"
+    ],
+    "SD": [
+        "السودان"
+    ],
+    "SE": [
+        "Sverige"
+    ],
+    "SI": [
+        "Slovenija"
+    ],
+    "SK": [
+        "Slovensko"
+    ],
+    "SN": [
+        "Sénégal"
+    ],
+    "SO": [
+        "Soomaaliya"
+    ],
+    "ST": [
+        "São Tomé e Príncipe"
+    ],
+    "SY": [
+        "سوريا"
+    ],
+    "TD": [
+        "Tchad"
+    ],
+    "TH": [
+        "ประเทศไทย"
+    ],
+    "TJ": [
+        "Тоҷикистон"
+    ],
+    "TN": [
+        "تونس"
+    ],
+    "TR": [
+        "Türkiye"
+    ],
+    "TW": [
+        "臺灣"
+    ],
+    "UA": [
+        "Україна"
+    ],
+    "UZ": [
+        "O'zbekiston"
+    ],
+    "VN": [
+        "Việt Nam"
+    ],
+    "XK": [
+        "Kosova"
+    ],
+    "YE": [
+        "اليمن"
+    ]
+}

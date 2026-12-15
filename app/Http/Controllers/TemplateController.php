@@ -14,6 +14,7 @@ class TemplateController extends Controller
         $category = EventCategory::findBySlug((string) $request->query('category', ''));
 
         $templates = InvitationTemplate::query()
+            ->catalog()
             ->when($category, fn ($query) => $query->where('category', $category->slug))
             ->matchingSearch($request->string('q')->toString())
             ->orderedForGallery()

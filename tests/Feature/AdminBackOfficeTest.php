@@ -43,7 +43,8 @@ test('a super admin opens every back-office page in the admin layout', function 
         ->assertOk()
         ->assertSee('class="app-menubar"', false)
         ->assertDontSee('app-menubar-tabs', false)
-        ->assertSee('id="emcaConfirmModal"', false);
+        ->assertSee('window.emcaSwalText', false)
+        ->assertDontSee('id="emcaConfirmModal"', false);
 })->with('admin pages');
 
 test('the admin sidebar lists every back-office section', function () {
@@ -53,6 +54,7 @@ test('the admin sidebar lists every back-office section', function () {
         ->get(route('admin.dashboard'))
         ->assertOk()
         ->assertSeeInOrder([__('Administration'), __('Customers'), __('Events'), __('Finance'), __('Catalog'), __('Public website')])
+        ->assertDontSee('<span class="menu-label">'.__('Search').'</span>', false)
         ->assertSee(route('admin.top-ups.index'), false)
         ->assertSee(route('admin.transactions.index', ['type' => 'package_purchase']), false)
         ->assertSee(route('admin.pricing.edit'), false)
@@ -142,7 +144,71 @@ test('a super admin opens an event detail page', function () {
     $this->actingAs($admin)
         ->get(route('admin.events.show', $event))
         ->assertOk()
-        ->assertSee('Send-off ya Amina');
+        ->assertSee('Send-off ya Amina')
+        ->assertSee('id="adminEventGuestsModal"', false)
+        ->assertSee('id="adminEventMessagesModal"', false)
+        ->assertSee('id="adminEventActivityModal"', false)
+        ->assertSee('data-bs-target="#adminEventGuestsModal"', false)
+        ->assertSee('emca-filter-pills', false)
+        ->assertSee('emca-stat-tile', false);
+});
+
+test('admin event guest search opens the guest list modal and hides unmatched names', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $event = Event::factory()->create();
+    Guest::factory()->for($event)->create(['name' => 'Baraka Mollel']);
+    Guest::factory()->for($event)->create(['name' => 'Neema Ally']);
+
+    $this->actingAs($admin)
+        ->get(route('admin.events.show', ['event' => $event, 'modal' => 'guests', 'guest_q' => 'Baraka']))
+        ->assertOk()
+        ->assertSee('id="adminEventGuestsModal"', false)
+        ->assertSee('data-emca-open="1"', false)
+        ->assertSee('Baraka Mollel')
+        ->assertDontSee('Neema Ally');
+});
+
+test('admin event message status filter opens the messages modal', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $event = Event::factory()->create();
+    $guest = Guest::factory()->for($event)->create(['name' => 'Asha Juma']);
+    $event->messages()->create([
+        'guest_id' => $guest->id,
+        'channel' => 'whatsapp',
+        'purpose' => 'invitation',
+        'body' => 'Karibu kwenye sherehe',
+        'status' => 'sent',
+        'cost' => 1300,
+        'covered_by_package' => false,
+        'sent_at' => now(),
+    ]);
+    $event->messages()->create([
+        'guest_id' => $guest->id,
+        'channel' => 'sms',
+        'purpose' => 'reminder',
+        'body' => 'Ukumbusho wa kesho',
+        'status' => 'failed',
+        'cost' => 0,
+        'covered_by_package' => false,
+        'sent_at' => now(),
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.events.show', ['event' => $event, 'modal' => 'messages', 'message_status' => 'failed']))
+        ->assertOk()
+        ->assertSee('data-emca-open="1"', false)
+        ->assertSee('Ukumbusho wa kesho')
+        ->assertDontSee('Karibu kwenye sherehe');
+});
+
+test('a host cannot open another event admin detail modals', function () {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $event = Event::factory()->for($owner)->create();
+
+    $this->actingAs($other)
+        ->get(route('admin.events.show', ['event' => $event, 'modal' => 'guests']))
+        ->assertForbidden();
 });
 
 test('a super admin credits and debits a host wallet with a reason', function () {
@@ -384,7 +450,7 @@ test('an external card is saved in the category the admin chooses', function () 
         ->get(route('admin.templates.index'))
         ->assertOk()
         ->assertSee(__('Open Canva'), false)
-        ->assertSee(__('You will be able to design this card in Canva and bring it back here. That connection is not open yet.'), false)
+        ->assertSee(__('For Canva artwork use 1. Open Canva, then 2. Bring back from Canva on this page. You will review the picture on its own page before saving.'), false)
         ->assertDontSee('name="canva_url"', false)
         ->assertSee('optgroup', false);
 });
