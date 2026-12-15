@@ -40,11 +40,12 @@ class StoreVendorRequest extends FormRequest
 
     protected function failedValidation(Validator $validator): void
     {
-        $redirect = $this->getRedirectUrl();
-
         throw (new ValidationException($validator))
             ->errorBag($this->errorBag)
-            ->redirectTo(str_contains($redirect, '#') ? $redirect : $redirect.'#vendors');
+            ->redirectTo(route('events.vendors.index', [
+                'event' => $this->route('event'),
+                'modal' => 'add',
+            ]));
     }
 
     /**

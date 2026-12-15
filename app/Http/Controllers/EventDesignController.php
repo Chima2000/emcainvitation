@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\RecordActivity;
 use App\CardFont;
 use App\CardLayout;
 use App\EventStatus;
@@ -12,6 +13,7 @@ use App\Models\EventCategory;
 use App\Models\InvitationTemplate;
 use App\Support\CardTextSlots;
 use App\Support\EventModules;
+use App\Support\EventScheduleChangeNotice;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,7 +53,7 @@ class EventDesignController extends Controller
         ]);
     }
 
-    public function update(UpdateEventDesignRequest $request, Event $event): RedirectResponse
+    public function update(UpdateEventDesignRequest $request, Event $event, RecordActivity $recordActivity): RedirectResponse
     {
         $template = InvitationTemplate::query()->find($request->validated('invitation_template_id'));
 
@@ -61,9 +63,11 @@ class EventDesignController extends Controller
                 'type',
                 'host_name',
                 'host_name_is_organization',
+                'show_hosted_by',
                 'partner_name',
                 'kicker',
                 'headline',
+                'hosts_line',
                 'invite_line',
                 'guest_title_line',
                 'message',
@@ -90,16 +94,9 @@ class EventDesignController extends Controller
             ),
         ];
 
-        if ($eventAttributes['status'] !== EventStatus::Published) {
-            $eventAttributes['admin_verified_at'] = null;
-            $eventAttributes['admin_verified_by'] = null;
-        }
-
         if ($request->user()->isLead()) {
             $eventAttributes['is_public'] = false;
             $eventAttributes['status'] = EventStatus::Draft;
-            $eventAttributes['admin_verified_at'] = null;
-            $eventAttributes['admin_verified_by'] = null;
             $eventAttributes['invitation_template_id'] = $template instanceof InvitationTemplate && ! $template->host_only
                 ? $template->id
                 : null;
@@ -166,6 +163,22 @@ class EventDesignController extends Controller
             $custom['portrait_path'] = $portraitPath;
         }
 
+        $introVideoPath = $previous['intro_video_path'] ?? null;
+
+        if ($request->hasFile('intro_video') || $request->boolean('remove_intro_video')) {
+            if (is_string($introVideoPath) && $introVideoPath !== '') {
+                Storage::disk('public')->delete($introVideoPath);
+            }
+
+            $introVideoPath = $request->hasFile('intro_video')
+                ? $request->file('intro_video')->store('card-intros/events', 'public')
+                : null;
+        }
+
+        if ($introVideoPath) {
+            $custom['intro_video_path'] = $introVideoPath;
+        }
+
         if ($backgroundPath && filled($previous['canva_design_id'] ?? null)) {
             $custom['canva_design_id'] = $previous['canva_design_id'];
         }
@@ -176,14 +189,33 @@ class EventDesignController extends Controller
             $custom['text_slots'] = $textSlots;
         }
 
+        $flagScheduleNotice = EventScheduleChangeNotice::shouldFlag($event, $eventAttributes);
+
         $event->update([
             ...$eventAttributes,
             'card_design' => $custom === [] ? null : $custom,
+            'starts_at' => $request->date('event_date') ?? $event->starts_at,
         ]);
+
+        if ($flagScheduleNotice) {
+            EventScheduleChangeNotice::mark($event->refresh());
+        }
+
+        $status = $eventAttributes['status'] ?? $event->status;
+        $intent = $request->input('intent', 'draft') === 'submit' ? 'submit' : 'draft';
+        $recordActivity->handle(
+            $request->user(),
+            $intent === 'submit' && $status === EventStatus::Published ? 'event.published' : 'event.updated',
+            $event,
+            ['intent' => $intent, 'status' => $status instanceof EventStatus ? $status->value : (string) $status],
+            $event,
+        );
 
         return redirect()
             ->route('events.design.edit', $event)
-            ->with('status', __('Invitation saved. Guests see the new look straight away.'));
+            ->with('status', $intent === 'submit' && $status === EventStatus::Published
+                ? __('Event published.')
+                : __('Invitation saved. Guests see the new look straight away.'));
     }
 
     public function useTemplate(Request $request, Event $event): RedirectResponse

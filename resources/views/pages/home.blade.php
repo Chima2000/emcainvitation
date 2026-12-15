@@ -127,27 +127,8 @@
         <div class="auto-container">
             <div class="row align-items-center gx-3">
                 <div class="image-column col-xl-6 col-lg-8">
-                    <div class="inner-column">
-                        <div class="round-text">
-                            <div class="shape"><i class="fa-solid fa-envelope-open-text"></i></div>
-                            <span>
-                                <svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                    <defs>
-                                        <path id="circlePath" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"></path>
-                                    </defs>
-                                    <text letter-spacing="6" text-anchor="middle">
-                                        <textPath href="#circlePath" startOffset="50%">{{ mb_strtoupper(__('Digital invitation cards')) }} &middot; {{ mb_strtoupper(__('One-time check-in')) }} &middot;</textPath>
-                                    </text>
-                                </svg>
-                            </span>
-                        </div>
-                        <div class="image-box one wow fadeInUp" data-wow-delay="200ms">
-                            <div class="image"><img src="{{ asset('images/home/about-1.jpg') }}" alt="{{ __('Printed and written invitation cards on a table') }}"></div>
-                        </div>
-                        <div class="image-box two wow fadeInUp" data-wow-delay="400ms">
-                            <div class="image"><img src="{{ asset('images/home/about-2.jpg') }}" alt="{{ __('A guest showing her invitation on a phone') }}"></div>
-                            <div class="image"><img src="{{ asset('images/home/about-3.jpg') }}" alt="{{ __('A couple during a celebration') }}"></div>
-                        </div>
+                    <div class="inner-column emca-about-compare">
+                        @include('pages.partials.before-after')
                     </div>
                 </div>
                 <div class="content-column col-xl-6 col-lg-8">
@@ -298,28 +279,18 @@
         </div>
     </section>
 
-    <section class="features-section fix section-padding">
+    <section class="features-section fix section-padding emca-occasions-section">
         <div class="auto-container">
             <div class="row justify-content-center">
-                <div class="sec-title text-center col-lg-6 mb-50">
+                <div class="sec-title text-center col-lg-7 mb-40">
                     <div class="h6 sub-title">{{ __('Occasions') }}</div>
                     <h2 class="h2 title char-animation">{{ __('Occasions we design cards for') }}</h2>
+                    <div class="text">{{ __('Open a panel to see how each occasion looks. Then browse the full card library.') }}</div>
                 </div>
             </div>
-            <div class="row">
-                @foreach ($occasions as $index => [$title, $photo, $copy])
-                    <div class="features-block col-xl-4 col-md-6 wow fadeInUp" data-wow-delay="{{ (($index % 3) + 1) * 200 }}ms">
-                        <div class="image-box">
-                            <div class="image">
-                                <img src="{{ asset('images/home/'.$photo) }}" alt="{{ $title }}">
-                            </div>
-                        </div>
-                        <div class="content">
-                            <h3 class="h4 features-title"><a href="{{ route('templates.index') }}">{{ $title }}</a></h3>
-                            {{ $copy }}
-                        </div>
-                    </div>
-                @endforeach
+            @include('pages.partials.occasion-accordion', ['occasions' => $occasions])
+            <div class="text-center mt-40">
+                <x-site-button :href="route('templates.index')">{{ __('Browse card templates') }}</x-site-button>
             </div>
         </div>
     </section>
@@ -500,3 +471,46 @@
 
     @include('pages.partials.demo-form')
 @endsection
+
+@push('scripts')
+    <script>
+        (function () {
+            document.querySelectorAll('[data-emca-compare]').forEach(function (root) {
+                var after = root.querySelector('[data-emca-compare-after]');
+                var handle = root.querySelector('[data-emca-compare-handle]');
+                var range = root.querySelector('[data-emca-compare-range]');
+
+                if (! after || ! handle || ! range) {
+                    return;
+                }
+
+                var setCompare = function (value) {
+                    var pct = Math.max(8, Math.min(92, Number(value)));
+                    var marker = pct + '%';
+                    after.style.setProperty('--emca-compare', marker);
+                    handle.style.left = marker;
+                    range.value = String(Math.round(pct));
+                };
+
+                setCompare(range.value);
+                range.addEventListener('input', function () {
+                    setCompare(range.value);
+                });
+            });
+
+            document.querySelectorAll('[data-emca-occasion-accordion]').forEach(function (root) {
+                var panels = Array.prototype.slice.call(root.querySelectorAll('[data-emca-occasion-panel]'));
+
+                panels.forEach(function (panel) {
+                    panel.addEventListener('click', function () {
+                        panels.forEach(function (other) {
+                            var open = other === panel;
+                            other.classList.toggle('is-open', open);
+                            other.setAttribute('aria-expanded', open ? 'true' : 'false');
+                        });
+                    });
+                });
+            });
+        })();
+    </script>
+@endpush

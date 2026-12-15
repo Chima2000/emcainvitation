@@ -28,6 +28,11 @@ class WorldLocations
     private static array $countryTrees = [];
 
     /**
+     * @var array<string, list<string>>|null
+     */
+    private static ?array $aliases = null;
+
+    /**
      * @return list<array{name: string, iso2: string}>
      */
     public static function countries(): array
@@ -74,6 +79,65 @@ class WorldLocations
         }
 
         return null;
+    }
+
+    /**
+     * Names a person might type for this country, including the full official form.
+     *
+     * @return list<string>
+     */
+    public static function searchLabels(string $countryName): array
+    {
+        $labels = [$countryName];
+        $iso2 = self::iso2ForCountry($countryName);
+
+        if ($iso2 !== null) {
+            foreach (self::aliases()[$iso2] ?? [] as $alias) {
+                $labels[] = $alias;
+            }
+        }
+
+        $folded = self::fold($countryName);
+
+        if (! str_contains($folded, 'republic')) {
+            $labels[] = 'Republic of '.$countryName;
+            $labels[] = 'United Republic of '.$countryName;
+        }
+
+        return array_values(array_unique($labels));
+    }
+
+    public static function searchText(string $countryName): string
+    {
+        return implode(' | ', self::searchLabels($countryName));
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function matchingCountryNames(?string $query, int $limit = 250): array
+    {
+        $names = self::countryNames();
+        $needle = self::fold((string) $query);
+
+        if ($needle !== '') {
+            $names = array_values(array_filter(
+                $names,
+                static function (string $name) use ($needle): bool {
+                    foreach (self::searchLabels($name) as $label) {
+                        if (str_contains(self::fold($label), $needle)) {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                },
+            ));
+        }
+
+        sort($names, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return array_slice($names, 0, max(1, $limit));
     }
 
     /**
@@ -156,6 +220,96 @@ class WorldLocations
     }
 
     /**
+     * Stable key for matching a typed place to a street file.
+     */
+    public static function placeKey(?string $name): string
+    {
+        $name = mb_strtolower(trim((string) $name));
+        $name = preg_replace('/\s+(district|city|county|region|municipality|province)$/u', '', $name) ?? $name;
+        $name = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $name) ?? $name;
+        $name = preg_replace('/\s+/u', ' ', $name) ?? $name;
+
+        return trim($name);
+    }
+
+    public static function placeFileKey(?string $name): string
+    {
+        $key = str_replace(' ', '-', self::placeKey($name));
+
+        return $key === '-' ? '' : $key;
+    }
+
+    /**
+     * Street names for the closest matching place: ward, then district, then region.
+     *
+     * @return list<string>
+     */
+    public static function streets(string $countryName, ?string $region, ?string $district, ?string $ward): array
+    {
+        $iso2 = self::iso2ForCountry($countryName);
+
+        if ($iso2 === null) {
+            return [];
+        }
+
+        foreach ([$ward, $district, $region, $countryName] as $place) {
+            $fileKey = self::placeFileKey($place);
+
+            if ($fileKey === '') {
+                continue;
+            }
+
+            $streets = self::streetNames($iso2, $fileKey);
+
+            if ($streets !== []) {
+                return $streets;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function streetNames(string $iso2, string $fileKey): array
+    {
+        $loose = public_path('data/locations/streets/'.$iso2.'/'.$fileKey.'.json.gz');
+        $compressed = null;
+
+        if (is_file($loose)) {
+            $compressed = file_get_contents($loose);
+        } else {
+            $zipPath = public_path('data/locations/streets/'.$iso2.'.zip');
+
+            if (! is_file($zipPath)) {
+                return [];
+            }
+
+            $zip = new \ZipArchive;
+
+            if ($zip->open($zipPath) !== true) {
+                return [];
+            }
+
+            $compressed = $zip->getFromName($fileKey.'.json.gz');
+            $zip->close();
+
+            if ($compressed === false) {
+                return [];
+            }
+        }
+
+        $streets = json_decode(gzdecode((string) $compressed), true);
+
+        if (! is_array($streets)) {
+            return [];
+        }
+
+        return array_values(array_filter($streets, 'is_string'));
+    }
+
+    /**
      * @param  list<string>  $values
      * @return list<string>
      */
@@ -174,6 +328,47 @@ class WorldLocations
         sort($values, SORT_NATURAL | SORT_FLAG_CASE);
 
         return array_slice($values, 0, max(1, $limit));
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    private static function aliases(): array
+    {
+        if (self::$aliases !== null) {
+            return self::$aliases;
+        }
+
+        $path = public_path('data/locations/country-aliases.json');
+
+        if (! is_file($path)) {
+            self::$aliases = [];
+
+            return self::$aliases;
+        }
+
+        $aliases = json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        self::$aliases = is_array($aliases) ? $aliases : [];
+
+        return self::$aliases;
+    }
+
+    private static function fold(string $value): string
+    {
+        $value = mb_strtolower(trim($value));
+
+        if (class_exists(\Normalizer::class)) {
+            $normalized = \Normalizer::normalize($value, \Normalizer::FORM_D);
+
+            if (is_string($normalized)) {
+                $stripped = preg_replace('/\p{M}/u', '', $normalized);
+                $value = is_string($stripped) ? $stripped : $value;
+            }
+        }
+
+        $folded = preg_replace('/[^a-z0-9]+/u', ' ', $value);
+
+        return trim(is_string($folded) ? $folded : $value);
     }
 
     /**

@@ -15,7 +15,7 @@ test('a saved pledge is announced only in the pledges section', function () {
     ]);
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.pledges.index', $event))
         ->followingRedirects()
         ->post(route('events.pledges.store', $event), [
             'guest_id' => $guest->id,
@@ -42,13 +42,13 @@ test('a host can edit and save a pledge', function () {
     ]);
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.pledges.index', $event))
         ->assertOk()
         ->assertSee('data-emca-confirm="'.e(__('Remove this pledge?')).'"', false)
         ->assertSee(__('Save pledge'), false);
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.pledges.index', $event))
         ->patch(route('events.pledges.update', [$event, $pledge]), [
             'guest_id' => $guest->id,
             'donor_name' => 'Wedding gift',
@@ -57,8 +57,8 @@ test('a host can edit and save a pledge', function () {
             'status' => PledgeStatus::Received->value,
             'note' => 'Paid',
         ])
-        ->assertRedirect(route('events.show', $event).'#pledges')
-        ->assertSessionHas('pledge_notice', __('Pledge updated.'))
+        ->assertRedirect(route('events.pledges.index', $event))
+        ->assertSessionHas('pledge_notice', __('Payment confirmed. Invitation card issued.'))
         ->assertSessionMissing('status');
 
     expect($pledge->refresh()->only(['guest_id', 'donor_name', 'amount', 'note', 'status']))->toBe([
@@ -68,6 +68,7 @@ test('a host can edit and save a pledge', function () {
         'note' => 'Paid',
         'status' => PledgeStatus::Received,
     ]);
+    expect($guest->fresh()->cardIsIssued())->toBeTrue();
 });
 
 test('changing a pledge status stays in the pledges section', function () {
@@ -80,12 +81,12 @@ test('changing a pledge status stays in the pledges section', function () {
     ]);
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.pledges.index', $event))
         ->patch(route('events.pledges.update', [$event, $pledge]), [
             'status' => PledgeStatus::Received->value,
         ])
-        ->assertRedirect(route('events.show', $event).'#pledges')
-        ->assertSessionHas('pledge_notice', __('Pledge updated.'))
+        ->assertRedirect(route('events.pledges.index', $event))
+        ->assertSessionHas('pledge_notice', __('Payment confirmed. Invitation card issued.'))
         ->assertSessionMissing('status');
 
     expect($pledge->refresh()->status)->toBe(PledgeStatus::Received);
@@ -122,9 +123,9 @@ test('removing a pledge keeps the notice in the pledges section', function () {
     ]);
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.pledges.index', $event))
         ->delete(route('events.pledges.destroy', [$event, $pledge]))
-        ->assertRedirect(route('events.show', $event).'#pledges')
+        ->assertRedirect(route('events.pledges.index', $event))
         ->assertSessionHas('pledge_notice', __('Pledge removed.'))
         ->assertSessionMissing('status');
 

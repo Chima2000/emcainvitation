@@ -4,7 +4,7 @@
 @section('heading', $user->name)
 
 @section('breadcrumb')
-    <li class="breadcrumb-item"><a href="{{ route($user->isLead() ? 'admin.leads.index' : 'admin.users.index') }}">{{ $user->isLead() ? __('Leads') : __('Hosts') }}</a></li>
+    <li class="breadcrumb-item"><a href="{{ route($user->isLead() ? 'admin.leads.index' : 'admin.users.index') }}">{{ $user->isLead() ? __('Leads') : __('User accounts') }}</a></li>
     <li class="breadcrumb-item active" aria-current="page">{{ $user->name }}</li>
 @endsection
 
@@ -15,9 +15,9 @@
         </button>
     @endunless
     @can('update', $user)
-        <a href="{{ route('admin.users.edit', $user) }}" class="btn btn-primary waves-effect waves-light">
-            <i class="fi fi-rr-edit me-1"></i> {{ $user->isLead() ? __('Edit lead') : __('Edit host') }}
-        </a>
+        <button type="button" class="btn btn-primary waves-effect waves-light" data-bs-toggle="modal" data-bs-target="#editHostModal">
+            <i class="fi fi-rr-edit me-1"></i> {{ $user->isSuperAdmin() ? __('Edit account') : ($user->isLead() ? __('Edit lead') : __('Edit host')) }}
+        </button>
     @endcan
 @endsection
 
@@ -34,16 +34,18 @@
                     <ul class="list-unstyled text-start mt-4 mb-0 d-grid gap-3">
                         <li class="d-flex gap-2"><i class="fi fi-rr-phone-call text-primary"></i><span>{{ $user->localPhone() }} <small class="text-body">({{ $user->phone }})</small></span></li>
                         <li class="d-flex gap-2"><i class="fi fi-rr-envelope text-primary"></i><span class="text-break">{{ $user->email }}</span></li>
-                        <li class="d-flex gap-2">
-                            <i class="fi fi-rr-marker text-primary"></i>
-                            <span>
-                                @if ($user->hasCompletedProfile())
-                                    {{ collect([$user->street, $user->ward, $user->district, $user->region, $user->country])->filter()->implode(', ') ?: __('Address not provided') }}
-                                @else
-                                    <span class="badge bg-warning-subtle text-dark">{{ __('Profile details pending') }}</span>
-                                @endif
-                            </span>
-                        </li>
+                        @if ($user->isLead())
+                            <li class="d-flex gap-2">
+                                <i class="fi fi-rr-marker text-primary"></i>
+                                <span>
+                                    @if ($user->hasCompletedProfile())
+                                        {{ collect([$user->street, $user->ward, $user->district, $user->region, $user->country])->filter()->implode(', ') ?: __('Address not provided') }}
+                                    @else
+                                        <span class="badge bg-warning-subtle text-dark">{{ __('Profile details pending') }}</span>
+                                    @endif
+                                </span>
+                            </li>
+                        @endif
                         <li class="d-flex gap-2"><i class="fi fi-rr-calendar text-primary"></i><span>{{ __('Joined :date', ['date' => $user->created_at->translatedFormat('d M Y')]) }}</span></li>
                         @unless ($user->isSuperAdmin())
                             <li class="d-flex gap-2">
@@ -180,9 +182,51 @@
                 </div>
                 <div class="mt-3">{{ $transactions->links('pagination::bootstrap-5') }}</div>
             @endunless
+
+            @unless ($user->isSuperAdmin())
+                <div class="card mt-4">
+                    <div class="card-header">
+                        <h6 class="card-title mb-0">{{ __('Recent activity') }}</h6>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>{{ __('When') }}</th>
+                                        <th>{{ __('Action') }}</th>
+                                        <th>{{ __('Event') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse ($activities as $activity)
+                                        <tr>
+                                            <td class="text-nowrap">{{ $activity->created_at?->diffForHumans() }}</td>
+                                            <td>{{ $activity->label() }}</td>
+                                            <td>
+                                                @if ($activity->event)
+                                                    <a href="{{ route('admin.events.show', $activity->event) }}">{{ $activity->event->title }}</a>
+                                                @else
+                                                    —
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr><td colspan="3"><div class="emca-empty">{{ __('No host activity recorded yet.') }}</div></td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            @endunless
         </div>
     </div>
 @endsection
+
+@push('modals')
+    @include('admin.users.edit-modal')
+@endpush
 
 @unless ($user->isSuperAdmin())
     @push('modals')

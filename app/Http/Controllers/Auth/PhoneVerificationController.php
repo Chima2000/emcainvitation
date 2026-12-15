@@ -58,8 +58,8 @@ class PhoneVerificationController extends Controller
             $pendingHostSignup->markVerified($request);
 
             return redirect()
-                ->route('register.profile')
-                ->with('status', __('Your phone number is verified. Add your location, then pay to create your account.'));
+                ->route('register.subscription')
+                ->with('status', __('Your phone number is verified. Pay for a subscription to create your account.'));
         }
 
         $user = $registerHost->handle($pending, phoneVerified: true);
@@ -69,7 +69,7 @@ class PhoneVerificationController extends Controller
         $request->session()->regenerate();
 
         return redirect()
-            ->route('profile.edit')
+            ->route('dashboard')
             ->with('status', __('Your phone number is verified and your account is active.'));
     }
 

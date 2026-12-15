@@ -93,6 +93,7 @@
     :checked="$mealPreferences"
     data-draft-field
 />
+<p class="small text-body-secondary mb-3">{{ __('When this is on, the public invitation asks attending guests for a meal choice.') }}</p>
 
 <x-field name="gift_registry_url" :for="$inputId('gift_registry_url')" :bag="$errorBag" label="{{ __('Gift registry URL') }}">
     <x-input

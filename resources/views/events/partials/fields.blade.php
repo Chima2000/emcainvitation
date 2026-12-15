@@ -9,6 +9,7 @@
     $restoreOldInput = $errors->getBag($errorBag)->any();
     $previous = fn (string $name, mixed $fallback = '') => $restoreOldInput ? old($name, $fallback) : $fallback;
     $hostNameIsOrganization = (bool) $previous('host_name_is_organization', $current?->host_name_is_organization ?? false);
+    $showHostedBy = $restoreOldInput ? (bool) old('show_hosted_by') : ($current ? (bool) $current->show_hosted_by : true);
     $dressCodeColors = $previous('dress_code_colors', $current?->dress_code_colors ?? []);
     $dressCodeColors = is_array($dressCodeColors) ? $dressCodeColors : [];
     $selectedTemplateId = (string) $previous('invitation_template_id', $current?->invitation_template_id ?? ($selectedTemplate ?? ''));
@@ -19,9 +20,16 @@
         ? old('enabled_modules', $current?->enabled_modules ?? \App\Support\EventModules::defaults())
         : ($current?->enabled_modules ?? \App\Support\EventModules::defaults());
     $enabledModules = \App\Support\EventModules::normalize(is_array($enabledModulesInput) ? $enabledModulesInput : null);
-    $weddingOpen = $selectedTypeSlug === 'wedding';
     $types = $types ?? collect();
     $hideTemplatePicker = $hideTemplatePicker ?? false;
+    $timezoneValue = $previous('timezone', $current?->timezone ?? config('events.default_timezone', 'Africa/Dar_es_Salaam'));
+    $timezoneOptions = [
+        'Africa/Dar_es_Salaam' => __('East Africa Time (Dar es Salaam)'),
+        'Africa/Nairobi' => __('East Africa Time (Nairobi)'),
+        'Africa/Kampala' => __('East Africa Time (Kampala)'),
+        'Africa/Johannesburg' => __('South Africa Time'),
+        'UTC' => __('UTC'),
+    ];
     $sectionVars = compact(
         'control',
         'current',
@@ -30,17 +38,19 @@
         'invalid',
         'previous',
         'hostNameIsOrganization',
+        'showHostedBy',
         'dressCodeColors',
         'selectedTemplateId',
         'selectedTemplateName',
         'selectedTypeSlug',
         'cardWording',
         'enabledModules',
-        'weddingOpen',
         'templates',
         'types',
         'hideTemplatePicker',
         'wizard',
+        'timezoneValue',
+        'timezoneOptions',
     );
 @endphp
 
@@ -158,6 +168,17 @@
             font-weight: 600;
         }
 
+        /* Real card shown while hovering a template: the live preview copy is scaled down inside this box. */
+        .emca-template-hover-preview__card.is-live {
+            display: block;
+            position: relative;
+            aspect-ratio: auto;
+            padding: 0;
+            border: 0;
+            overflow: hidden;
+            background: transparent !important;
+        }
+
         .emca-template-hover-preview__name {
             text-align: center;
             color: var(--bs-secondary-color, #6c757d);
@@ -176,8 +197,11 @@
 
     <section data-step-panel="2" hidden>
         <h3 class="h6 mb-3">{{ __('Template and design') }}</h3>
-        <p class="small text-body mb-3">{{ __('Pick a card from the library. After you save, open Edit invitation to fine-tune colours, art, and text for this event only.') }}</p>
-        @include('events.partials.fields.template-picker', $sectionVars)
+        <p class="small text-body mb-2">{{ __('Pick a catalog card or one of your cards. The master template stays unchanged — edits you make later apply only to this event.') }}</p>
+        <p class="small text-body-secondary mb-3">{{ __('After you save, open Edit invitation to fine-tune colours, artwork, and text positions for this invitation only.') }}</p>
+        @include('events.partials.fields.template-picker', array_merge($sectionVars, [
+            'confirmTemplateChange' => true,
+        ]))
         <div class="border-top pt-3 mt-3">
             <h3 class="h6 mb-3">{{ __('Card wording') }}</h3>
             @include('events.partials.fields.card-wording', $sectionVars)
@@ -185,15 +209,12 @@
     </section>
 
     <section data-step-panel="3" hidden>
-        @include('events.partials.fields.guests-draft', $sectionVars)
-    </section>
-
-    <section data-step-panel="4" hidden>
         @include('events.partials.fields.rsvp-config', $sectionVars)
     </section>
 
-    <section data-step-panel="5" hidden>
+    <section data-step-panel="4" hidden>
         @include('events.partials.fields.publish', array_merge($sectionVars, ['reviewStep' => true, 'packages' => $packages ?? collect()]))
+        <p class="small text-body-secondary mb-0 mt-3">{{ __('After you save, add and manage guests on the Guests page. Fine-tune the card on Edit invitation — the live preview on the right is for guidance while you create.') }}</p>
     </section>
 @else
     @include('events.partials.fields.basics', array_merge($sectionVars, ['requireStep' => false]))
@@ -202,21 +223,3 @@
     @include('events.partials.fields.template-picker', $sectionVars)
     @include('events.partials.fields.publish', $sectionVars)
 @endif
-
-@once
-    <script>
-        document.addEventListener('change', (event) => {
-            const select = event.target.closest('[data-preview-input="type"]');
-
-            if (!select) {
-                return;
-            }
-
-            const panel = select.closest('form')?.querySelector('[data-wedding-lines]');
-
-            if (panel) {
-                panel.hidden = select.value !== 'wedding';
-            }
-        });
-    </script>
-@endonce

@@ -61,9 +61,7 @@
             <button type="submit" class="btn btn-primary waves-effect waves-light w-100">
                 {{ __('Send payment and create account') }}
             </button>
-            <p class="form-text text-center mt-3 mb-0">
-                <a href="{{ route('register.profile') }}">{{ __('Back to location') }}</a>
-            </p>
+            <p class="form-text text-center mt-3 mb-0">{{ __('You can add your location after the account is created.') }}</p>
         </form>
     @endif
 @endsection

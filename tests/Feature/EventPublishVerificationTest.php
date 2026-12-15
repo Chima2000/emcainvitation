@@ -1,12 +1,14 @@
 <?php
 
 use App\EventStatus;
+use App\Models\ActivityLog;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\User;
+use App\PaymentStatus;
 use App\Support\CategoryCardWording;
 
-test('a host submit waits for admin verification', function () {
+test('a host submit publishes the event directly', function () {
     $host = User::factory()->create();
 
     $this->actingAs($host)
@@ -32,17 +34,18 @@ test('a host submit waits for admin verification', function () {
 
     $event = Event::query()->sole();
 
-    expect($event->status)->toBe(EventStatus::PendingReview)
-        ->and($event->admin_verified_at)->toBeNull()
+    expect($event->status)->toBe(EventStatus::Published)
         ->and($event->invite_line)->toBe('Familia ya Mwangi wanayofuraha kukualika')
         ->and($event->is_public)->toBeTrue()
         ->and($event->moduleEnabled('pledges'))->toBeTrue()
         ->and($event->moduleEnabled('budget'))->toBeFalse()
         ->and($event->public_id)->not->toBeEmpty()
         ->and(route('events.show', $event))->not->toContain('/events/'.$event->id);
+
+    expect(ActivityLog::query()->where('event_id', $event->id)->where('action', 'event.published')->exists())->toBeTrue();
 });
 
-test('a host draft save does not submit for verification', function () {
+test('a host draft save does not publish', function () {
     $host = User::factory()->create();
 
     $this->actingAs($host)
@@ -59,7 +62,7 @@ test('a host draft save does not submit for verification', function () {
     expect(Event::query()->sole()->status)->toBe(EventStatus::Draft);
 });
 
-test('a host cannot publish directly without admin verification', function () {
+test('a host cannot mass-assign published status without submit intent', function () {
     $host = User::factory()->create();
 
     $this->actingAs($host)
@@ -77,24 +80,93 @@ test('a host cannot publish directly without admin verification', function () {
     expect(Event::query()->sole()->status)->toBe(EventStatus::Draft);
 });
 
-test('an admin can verify and publish a pending event', function () {
+test('publish is blocked when invitation text fails content moderation', function () {
+    $host = User::factory()->create();
+
+    $this->actingAs($host)
+        ->from(route('events.index', ['new' => 1]))
+        ->post(route('events.store'), [
+            'title' => 'Party with fuck language',
+            'type' => 'other',
+            'intent' => 'submit',
+            'host_name' => $host->name,
+            'venue' => 'Makuti Hall',
+            'event_date' => now()->addDays(10)->format('Y-m-d\TH:i'),
+            'message' => 'Welcome everyone',
+        ])
+        ->assertRedirect(route('events.index', ['new' => 1]))
+        ->assertSessionHasErrors('title', errorBag: 'createEvent');
+
+    expect(Event::query()->count())->toBe(0)
+        ->and(ActivityLog::query()->where('action', 'moderation.blocked')->exists())->toBeTrue();
+});
+
+test('admin event show surfaces payment modules timezone and activity without host workspace', function () {
     $admin = User::factory()->superAdmin()->create();
     $event = Event::factory()->create([
-        'status' => EventStatus::PendingReview,
-        'is_public' => true,
-        'admin_verified_at' => null,
+        'title' => 'Harusi ya Admin Audit',
+        'status' => EventStatus::Published,
+        'payment_status' => PaymentStatus::Paid,
+        'timezone' => 'Africa/Nairobi',
+        'enabled_modules' => [
+            'check_in' => true,
+            'committees' => true,
+            'messages' => false,
+            'pledges' => false,
+            'budget' => false,
+            'tasks' => false,
+            'vendors' => false,
+        ],
+    ]);
+
+    ActivityLog::query()->create([
+        'user_id' => $event->user_id,
+        'event_id' => $event->id,
+        'action' => 'event.published',
+        'properties' => ['status' => 'published'],
+        'created_at' => now(),
     ]);
 
     $this->actingAs($admin)
-        ->post(route('admin.events.verify', $event))
-        ->assertRedirect()
-        ->assertSessionHas('status', __('Event verified and published.'));
+        ->get(route('admin.events.show', $event))
+        ->assertOk()
+        ->assertSee('Harusi ya Admin Audit')
+        ->assertSee(__('labels.payment_statuses.paid'))
+        ->assertSee('Africa/Nairobi')
+        ->assertSee(__('Door check-in'))
+        ->assertSee(__('Committees'))
+        ->assertSee(__('Host account'))
+        ->assertSee(__('Activity'))
+        ->assertSee(__('labels.activity_actions.event.published'))
+        ->assertDontSee(__('Host workspace'))
+        ->assertDontSee(__('Confirm event'))
+        ->assertDontSee(__('Waiting for admin confirmation.'))
+        ->assertSee(route('admin.users.show', $event->user), false);
 
-    $event->refresh();
+    $this->actingAs($admin)
+        ->get(route('events.show', $event))
+        ->assertRedirect(route('admin.dashboard'));
+});
 
-    expect($event->status)->toBe(EventStatus::Published)
-        ->and($event->admin_verified_at)->not->toBeNull()
-        ->and($event->admin_verified_by)->toBe($admin->id);
+test('admin events list filters by payment status', function () {
+    $admin = User::factory()->superAdmin()->create();
+    Event::factory()->create([
+        'title' => 'Paid wedding',
+        'payment_status' => PaymentStatus::Paid,
+        'status' => EventStatus::Published,
+    ]);
+    Event::factory()->create([
+        'title' => 'Unpaid draft',
+        'payment_status' => PaymentStatus::Unpaid,
+        'status' => EventStatus::Draft,
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.events.index', ['payment_status' => 'paid']))
+        ->assertOk()
+        ->assertSee('Paid wedding')
+        ->assertDontSee('Unpaid draft')
+        ->assertDontSee('status='.EventStatus::PendingReview->value, false);
 });
 
 test('the create event form shows faded placeholders and independent preview panes', function () {
@@ -113,5 +185,6 @@ test('the create event form shows faded placeholders and independent preview pan
         ->assertSee($defaultWording['invite_line'], false)
         ->assertSee(CategoryCardWording::for('contribution')['kicker'], false)
         ->assertSee(CategoryCardWording::for('funeral')['kicker'], false)
+        ->assertSee(__('Publish'))
         ->assertDontSee(__('Choose “Waiting for admin verification” when the card is ready. An admin must verify before the event is published.'), false);
 });

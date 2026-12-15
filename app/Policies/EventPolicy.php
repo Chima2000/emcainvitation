@@ -31,4 +31,14 @@ class EventPolicy
     {
         return $event->user_id === $user->id;
     }
+
+    public function checkIn(User $user, Event $event): bool
+    {
+        return $event->user_id === $user->id && ! $user->isLead();
+    }
+
+    public function manageBilling(User $user, Event $event): bool
+    {
+        return $event->user_id === $user->id && ! $user->isLead();
+    }
 }

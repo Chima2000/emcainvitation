@@ -372,7 +372,7 @@ test('browse all cards from the invitation editor shows catalog and returns to e
         ->get(route('events.design.edit', $event))
         ->assertOk()
         ->assertSee(__('Browse all cards'))
-        ->assertSee(route('template-library.index', ['event' => $event->id]), false);
+        ->assertSee(route('template-library.index', ['event' => $event]), false);
 
     $picker = $this->actingAs($host)
         ->get(route('template-library.index', ['event' => $event->id]))

@@ -17,18 +17,22 @@ class EventStatusTransition
             EventStatus::Draft => [
                 EventStatus::PendingPayment,
                 EventStatus::PendingReview,
+                EventStatus::Published,
                 EventStatus::Cancelled,
                 EventStatus::Archived,
             ],
             EventStatus::PendingPayment => [
                 EventStatus::Draft,
                 EventStatus::PendingReview,
+                EventStatus::Published,
                 EventStatus::Cancelled,
+                EventStatus::Archived,
             ],
             EventStatus::PendingReview => [
                 EventStatus::Draft,
                 EventStatus::Published,
                 EventStatus::Cancelled,
+                EventStatus::Archived,
             ],
             EventStatus::Published => [
                 EventStatus::Completed,

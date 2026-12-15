@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicId;
 use App\TaskStatus;
 use Database\Factories\EventTaskFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -14,6 +15,8 @@ class EventTask extends Model
 {
     /** @use HasFactory<EventTaskFactory> */
     use HasFactory;
+
+    use HasPublicId;
 
     /**
      * @return array<string, string>

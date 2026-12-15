@@ -18,10 +18,6 @@ test('a host can type the event type shown on the invitation card', function () 
     ]);
     $guest = Guest::factory()->for($event)->create();
 
-    $this->get(route('invitations.show', $guest->token))
-        ->assertOk()
-        ->assertSee($event->cardKicker());
-
     $this->actingAs($host)
         ->get(route('events.design.edit', $event))
         ->assertOk()
@@ -44,7 +40,7 @@ test('a host can type the event type shown on the invitation card', function () 
         ->assertDontSee($template->category->label());
 });
 
-test('an empty card event type falls back to the template or event type', function () {
+test('an empty card event type stays empty instead of borrowing the category name', function () {
     $template = InvitationTemplate::factory()->create([
         'category' => 'wedding',
     ]);
@@ -64,5 +60,11 @@ test('an empty card event type falls back to the template or event type', functi
     $event->refresh();
 
     expect($event->kicker)->toBeNull()
-        ->and($event->cardKicker())->toBe($template->category->label());
+        ->and($event->cardKicker())->toBe('');
+
+    $guest = Guest::factory()->for($event)->create();
+
+    $html = $this->get(route('invitations.show', $guest->token))->assertOk()->getContent();
+
+    expect($html)->toMatch('/<p[^>]*data-card-field="kicker"[^>]*\shidden[^>]*><\/p>/');
 });

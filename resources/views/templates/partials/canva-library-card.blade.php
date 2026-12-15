@@ -18,7 +18,7 @@
                 <button type="button" class="btn btn-light w-100 mt-auto" disabled>{{ __('Open Canva') }}</button>
             @else
                 <div class="d-grid gap-2 mt-auto">
-                    <a href="{{ route('canva.library') }}" class="btn btn-primary" target="_blank" rel="noopener">{{ __('1. Open Canva') }}</a>
+                    <a href="{{ route('canva.library') }}" class="btn btn-primary" data-emca-canva-open>{{ __('1. Open Canva') }}</a>
                     @if (filled(auth()->user()?->canva_design_id))
                         <form method="POST" action="{{ route('canva.library.import') }}">
                             @csrf

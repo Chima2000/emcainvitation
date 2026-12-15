@@ -1,3 +1,11 @@
 Location data derived from https://github.com/dr5hn/countries-states-cities-database
 License: ODbL (see upstream repository).
 Tanzania region/district/ward lists remain in public/data/tanzania-locations.json.
+Kenya, Uganda, Rwanda, Burundi, South Sudan, Somalia, Ethiopia, Eritrea,
+Djibouti, and DR Congo region/district/ward lists come from Open Admin Data
+(https://openadmindata.org/) under CC BY 4.0. Where that source has no ward
+level, the ward can be typed.
+
+Street names in public/data/locations/streets are derived from OpenStreetMap
+via https://files.openstreetdata.org/addresses/ and are also ODbL.
+Credit: © OpenStreetMap contributors.

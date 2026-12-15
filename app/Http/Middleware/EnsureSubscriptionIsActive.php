@@ -6,6 +6,7 @@ use App\Actions\ContinueHostRegistration;
 use App\Models\User;
 use App\Support\SystemSettings;
 use Closure;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -33,16 +34,27 @@ class EnsureSubscriptionIsActive
             && SystemSettings::subscriptionRequired()
         ) {
             if ($user->isLead()) {
-                return redirect()
-                    ->route('become-host.create')
-                    ->with('status', __('Your trial has ended. Register as a host, then choose a subscription.'));
+                return $this->redirectKeepingStatus(
+                    'become-host.create',
+                    __('Your trial has ended. Register as a host, then choose a subscription.'),
+                );
             }
 
-            return redirect()
-                ->route('subscription.index')
-                ->with('status', __('Your account is inactive. Choose a subscription to keep using your dashboard.'));
+            return $this->redirectKeepingStatus(
+                'subscription.index',
+                __('Your account is inactive. Choose a subscription to keep using your dashboard.'),
+            );
         }
 
         return $next($request);
+    }
+
+    private function redirectKeepingStatus(string $route, string $fallback): RedirectResponse
+    {
+        $status = session('status');
+
+        return redirect()
+            ->route($route)
+            ->with('status', is_string($status) && $status !== '' ? $status : $fallback);
     }
 }

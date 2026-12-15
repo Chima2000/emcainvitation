@@ -8,89 +8,154 @@
     <li class="breadcrumb-item active" aria-current="page">{{ $event->title }}</li>
 @endsection
 
-@section('actions')
-    @if ($event->status === \App\EventStatus::PendingReview)
-        <form method="POST" action="{{ route('admin.events.reject', $event) }}" class="d-inline">
-            @csrf
-            <button type="submit" class="btn btn-outline-light btn-shadow waves-effect">{{ __('Return to draft') }}</button>
-        </form>
-        <form method="POST" action="{{ route('admin.events.verify', $event) }}" class="d-inline">
-            @csrf
-            <button type="submit" class="btn btn-primary btn-shadow waves-effect">{{ __('Verify and publish') }}</button>
-        </form>
-    @endif
-    @if ($event->user)
-        <a href="{{ route('admin.users.show', $event->user) }}" class="btn btn-outline-light btn-shadow waves-effect">
-            <i class="fi fi-rr-user me-1"></i> {{ $event->user->name }}
-        </a>
-    @endif
-@endsection
-
 @section('content')
     @php
         $responseRate = $event->guests_count > 0 ? (int) round((($event->attending_count + $event->declined_count) / $event->guests_count) * 100) : 0;
+        $tz = $timezone;
+        $whenLocal = $event->event_date->timezone($tz);
+        $paymentBadge = match ($event->payment_status) {
+            \App\PaymentStatus::Paid => 'bg-success-subtle text-success',
+            \App\PaymentStatus::Pending => 'bg-warning-subtle text-warning',
+            \App\PaymentStatus::Failed => 'bg-danger-subtle text-danger',
+            \App\PaymentStatus::Refunded => 'bg-dark-subtle text-dark',
+            default => 'bg-light text-dark border',
+        };
+        $rsvpBadge = fn (\App\RsvpStatus $status): string => match ($status) {
+            \App\RsvpStatus::Attending => 'bg-success-subtle text-success',
+            \App\RsvpStatus::Declined => 'bg-danger-subtle text-danger',
+            default => 'bg-warning-subtle text-warning',
+        };
     @endphp
 
-    <div class="row">
-        @foreach ([
-            ['label' => __('Guests'), 'value' => number_format($event->guests_count), 'icon' => 'fi-rr-users-alt', 'tone' => ''],
-            ['label' => __('Attending'), 'value' => number_format($event->attending_count), 'icon' => 'fi-rr-badge-check', 'tone' => 'is-soft'],
-            ['label' => __('Checked in'), 'value' => number_format($event->checked_in_count), 'icon' => 'fi-rr-calendar-check', 'tone' => 'is-dark'],
-            ['label' => __('Messages'), 'value' => number_format($event->messages_count), 'icon' => 'fi-rr-paper-plane', 'tone' => 'is-soft'],
-        ] as $kpi)
-            <div class="col-xl-3 col-sm-6">
-                <div class="card emca-kpi">
-                    <div class="card-body d-flex align-items-center gap-3">
-                        <span class="emca-kpi-icon {{ $kpi['tone'] }}"><i class="fi {{ $kpi['icon'] }}"></i></span>
-                        <div>
-                            <span class="d-block text-body text-sm">{{ $kpi['label'] }}</span>
-                            <strong class="d-block fs-5 text-dark">{{ $kpi['value'] }}</strong>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        @endforeach
+    <div class="row mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <x-dashboard-stat icon="fi-sr-users" tone="dark" :value="number_format($event->guests_count)" :label="__('Guests')" />
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <x-dashboard-stat icon="fi-sr-user-check" tone="soft" :value="number_format($event->attending_count)" :label="__('Attending')" />
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <x-dashboard-stat icon="fi-sr-qrcode" tone="grey" :value="number_format($event->checked_in_count)" :label="__('Checked in')" />
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <x-dashboard-stat icon="fi-sr-paper-plane" tone="soft" :value="number_format($event->messages_count)" :label="__('Messages')" />
+        </div>
+    </div>
+
+    <div class="emca-filter-pills mb-4" role="group" aria-label="{{ __('Event') }}">
+        <a href="#adminEventGuestsModal" data-bs-toggle="modal" data-bs-target="#adminEventGuestsModal" @class(['active' => $openGuestsModal])>
+            {{ __('Guest list') }}
+            <span class="emca-pill-count">{{ number_format($event->guests_count) }}</span>
+        </a>
+        <a href="#adminEventMessagesModal" data-bs-toggle="modal" data-bs-target="#adminEventMessagesModal" @class(['active' => $openMessagesModal])>
+            {{ __('Latest messages') }}
+            <span class="emca-pill-count">{{ number_format($event->messages_count) }}</span>
+        </a>
+        <a href="#adminEventActivityModal" data-bs-toggle="modal" data-bs-target="#adminEventActivityModal" @class(['active' => $openActivityModal])>
+            {{ __('Activity') }}
+            <span class="emca-pill-count">{{ number_format($activityCount) }}</span>
+        </a>
     </div>
 
     <div class="row">
-        <div class="col-xl-4">
-            <div class="card">
-                <div class="card-header"><h6 class="card-title mb-0">{{ __('Event details') }}</h6></div>
+        <div class="col-xl-7">
+            <div class="card h-100">
+                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h6 class="card-title mb-0">{{ __('Event details') }}</h6>
+                    <div class="d-flex flex-wrap gap-1">
+                        <span @class([
+                            'badge',
+                            'bg-warning-subtle text-warning' => $event->status === \App\EventStatus::PendingReview,
+                            'bg-success-subtle text-success' => $event->status === \App\EventStatus::Published,
+                            'bg-light text-dark' => ! in_array($event->status, [\App\EventStatus::PendingReview, \App\EventStatus::Published], true),
+                        ])>{{ $event->status->label() }}</span>
+                        @if ($event->isOngoing())
+                            <span class="badge bg-success-subtle text-success">{{ __('Ongoing') }}</span>
+                        @endif
+                        @if ($event->isCompletedDerived())
+                            <span class="badge bg-dark-subtle text-dark">{{ __('Completed') }}</span>
+                        @endif
+                        @if ($event->payment_status)
+                            <span class="badge {{ $paymentBadge }}">{{ $event->payment_status->label() }}</span>
+                        @endif
+                    </div>
+                </div>
                 <div class="card-body">
-                    <dl class="row mb-0 gy-2">
-                        <dt class="col-5 text-body fw-normal">{{ __('Type') }}</dt>
-                        <dd class="col-7 mb-0">{{ $event->type->label() }}</dd>
-                        <dt class="col-5 text-body fw-normal">{{ __('Hosts') }}</dt>
-                        <dd class="col-7 mb-0">{{ $event->hostsLabel() }}</dd>
-                        <dt class="col-5 text-body fw-normal">{{ __('Date') }}</dt>
-                        <dd class="col-7 mb-0">{{ $event->event_date->translatedFormat('d M Y, H:i') }}</dd>
-                        <dt class="col-5 text-body fw-normal">{{ __('Venue') }}</dt>
-                        <dd class="col-7 mb-0">{{ $event->venue }}</dd>
-                        <dt class="col-5 text-body fw-normal">{{ __('Status') }}</dt>
-                        <dd class="col-7 mb-0">
-                            <span class="badge bg-light text-dark">{{ $event->status->label() }}</span>
-                            @if ($event->admin_verified_at)
-                                <small class="d-block text-body mt-1">{{ __('Verified :when', ['when' => $event->admin_verified_at->diffForHumans()]) }}</small>
-                            @elseif ($event->status === \App\EventStatus::PendingReview)
-                                <small class="d-block text-warning mt-1">{{ __('Needs admin verification before publish.') }}</small>
-                            @endif
-                        </dd>
-                        <dt class="col-5 text-body fw-normal">{{ __('Card design') }}</dt>
-                        <dd class="col-7 mb-0">{{ $event->template?->name ?? __('Default design') }}</dd>
-                        <dt class="col-5 text-body fw-normal">{{ __('Replies') }}</dt>
-                        <dd class="col-7 mb-0">
-                            <div class="progress" style="height: 6px;" role="progressbar" aria-valuenow="{{ $responseRate }}" aria-valuemin="0" aria-valuemax="100">
-                                <div class="progress-bar bg-primary" style="width: {{ $responseRate }}%"></div>
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <ul class="list-unstyled mb-0 d-grid gap-3">
+                                <li class="d-flex gap-2">
+                                    <i class="fi fi-rr-calendar text-primary"></i>
+                                    <span>
+                                        {{ $whenLocal->translatedFormat('d M Y, H:i') }}
+                                        <small class="d-block text-body">{{ $tz }}</small>
+                                    </span>
+                                </li>
+                                <li class="d-flex gap-2">
+                                    <i class="fi fi-rr-marker text-primary"></i>
+                                    <span>{{ $event->venue }}</span>
+                                </li>
+                                <li class="d-flex gap-2">
+                                    <i class="fi fi-rr-users-alt text-primary"></i>
+                                    <span>{{ $event->type->label() }} · {{ $event->hostsLabel() }}</span>
+                                </li>
+                                <li class="d-flex gap-2">
+                                    <i class="fi fi-rr-palette text-primary"></i>
+                                    <span>{{ $event->template?->name ?? __('Default design') }}</span>
+                                </li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <ul class="list-unstyled mb-0 d-grid gap-3">
+                                <li class="d-flex gap-2">
+                                    <i class="fi fi-rr-apps text-primary"></i>
+                                    <span>
+                                        @if ($enabledModuleLabels === [])
+                                            {{ __('Guests only') }}
+                                        @else
+                                            <span class="d-flex flex-wrap gap-1">
+                                                @foreach ($enabledModuleLabels as $moduleLabel)
+                                                    <span class="badge bg-primary-subtle text-primary">{{ $moduleLabel }}</span>
+                                                @endforeach
+                                            </span>
+                                        @endif
+                                    </span>
+                                </li>
+                                <li class="d-flex gap-2">
+                                    <i class="fi fi-rr-chart-histogram text-primary"></i>
+                                    <span class="w-100">
+                                        <div class="progress" style="height: 6px;" role="progressbar" aria-valuenow="{{ $responseRate }}" aria-valuemin="0" aria-valuemax="100">
+                                            <div class="progress-bar bg-primary" style="width: {{ $responseRate }}%"></div>
+                                        </div>
+                                        <small class="text-body">{{ __(':percent% replied, :pending waiting', ['percent' => $responseRate, 'pending' => $event->pending_count]) }}</small>
+                                    </span>
+                                </li>
+                                <li class="d-flex gap-2">
+                                    <i class="fi fi-rr-gift text-primary"></i>
+                                    <span>{{ __('Gifts received') }}: TZS {{ number_format($pledged) }}</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    @if ($event->user)
+                        <hr class="my-4">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="avatar rounded-circle bg-primary text-white flex-shrink-0">{{ mb_strtoupper(mb_substr($event->user->name, 0, 1)) }}</div>
+                            <div class="min-w-0 me-auto">
+                                <span class="emca-card-label d-block">{{ __('Host account') }}</span>
+                                <strong class="d-block text-truncate">{{ $event->user->name }}</strong>
+                                <small class="d-block text-body text-truncate">{{ $event->user->localPhone() }} · {{ $event->user->email }}</small>
                             </div>
-                            <small class="text-body">{{ __(':percent% replied, :pending waiting', ['percent' => $responseRate, 'pending' => $event->pending_count]) }}</small>
-                        </dd>
-                        <dt class="col-5 text-body fw-normal">{{ __('Gifts received') }}</dt>
-                        <dd class="col-7 mb-0">TZS {{ number_format($pledged) }}</dd>
-                    </dl>
+                            <a href="{{ route('admin.users.show', $event->user) }}" class="btn btn-sm btn-outline-light btn-shadow flex-shrink-0">{{ __('Open') }}</a>
+                        </div>
+                    @endif
                 </div>
             </div>
+        </div>
 
-            <div class="card">
+        <div class="col-xl-5">
+            <div class="card h-100">
                 <div class="card-header d-flex align-items-center justify-content-between">
                     <h6 class="card-title mb-0">{{ __('Billing') }}</h6>
                     <span class="fw-bold">TZS {{ number_format($spent) }}</span>
@@ -114,84 +179,41 @@
                         <p class="text-body mb-0">{{ __('Pay as you go. Each message is charged to the host wallet.') }}</p>
                     @endif
                 </div>
-                <ul class="list-group list-group-flush">
-                    @foreach ($charges as $charge)
-                        <li class="list-group-item d-flex justify-content-between gap-2">
-                            <span class="min-w-0">
-                                <span class="d-block text-truncate">{{ $charge->description }}</span>
-                                <small class="text-body">{{ $charge->created_at->translatedFormat('d M, H:i') }}</small>
-                            </span>
-                            <span @class(['text-nowrap fw-semibold', 'emca-money-in' => $charge->isCredit(), 'emca-money-out' => ! $charge->isCredit()])>{{ $charge->isCredit() ? '+' : '−' }}{{ number_format(abs($charge->amount)) }}</span>
-                        </li>
-                    @endforeach
-                </ul>
-            </div>
-        </div>
-
-        <div class="col-xl-8">
-            <div class="card">
-                <div class="card-header"><h6 class="card-title mb-0">{{ __('Guest list') }}</h6></div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead>
                             <tr>
-                                <th>{{ __('Guest') }}</th>
-                                <th>{{ __('Email') }}</th>
-                                <th>{{ __('Gender') }}</th>
-                                <th>{{ __('Pass') }}</th>
-                                <th class="text-center">{{ __('Party') }}</th>
-                                <th>{{ __('Reply') }}</th>
-                                <th>{{ __('Checked in') }}</th>
+                                <th>{{ __('Date') }}</th>
+                                <th>{{ __('Details') }}</th>
+                                <th class="text-end">{{ __('Amount') }}</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse ($guests as $guest)
+                            @forelse ($charges as $charge)
                                 <tr>
+                                    <td class="text-nowrap">{{ $charge->created_at->translatedFormat('d M, H:i') }}</td>
                                     <td>
-                                        <span class="fw-semibold">{{ $guest->name }}</span>
-                                        @if ($guest->phone)
-                                            <small class="d-block text-body">{{ $guest->phone }}</small>
-                                        @endif
+                                        <span class="d-block">{{ $charge->description }}</span>
+                                        <small class="text-body">{{ $charge->type->label() }}</small>
                                     </td>
-                                    <td>{{ $guest->email ?: '—' }}</td>
-                                    <td>{{ $guest->gender?->label() ?? '—' }}</td>
-                                    <td><code class="text-dark">{{ $guest->serial }}</code></td>
-                                    <td class="text-center">{{ $guest->party_size }}</td>
-                                    <td><span class="badge bg-light text-dark">{{ $guest->rsvp_status->label() }}</span></td>
-                                    <td class="text-nowrap">{{ $guest->checked_in_at?->translatedFormat('d M, H:i') ?? '—' }}</td>
+                                    <td @class(['text-end text-nowrap fw-semibold', 'emca-money-in' => $charge->isCredit(), 'emca-money-out' => ! $charge->isCredit()])>
+                                        {{ $charge->isCredit() ? '+' : '−' }}{{ number_format(abs($charge->amount)) }}
+                                    </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="7"><div class="emca-empty">{{ __('No guests added yet.') }}</div></td></tr>
+                                <tr><td colspan="3"><div class="emca-empty">{{ __('No wallet charges for this event yet.') }}</div></td></tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
             </div>
-            <div class="mb-4">{{ $guests->links('pagination::bootstrap-5') }}</div>
-
-            <div class="card">
-                <div class="card-header d-flex align-items-center justify-content-between">
-                    <h6 class="card-title mb-0">{{ __('Latest messages') }}</h6>
-                    <a href="{{ route('admin.messages.index') }}" class="btn btn-sm btn-outline-light btn-shadow">{{ __('All messages') }}</a>
-                </div>
-                <ul class="list-group list-group-flush">
-                    @forelse ($messages as $message)
-                        <li class="list-group-item d-flex gap-3 align-items-start">
-                            <span class="emca-kpi-icon is-soft flex-shrink-0"><i class="fi fi-rr-paper-plane"></i></span>
-                            <div class="min-w-0 me-auto">
-                                <span class="d-block fw-semibold">{{ $message->guest?->name }} · {{ $message->purpose->label() }}</span>
-                                <small class="d-block text-body text-truncate">{{ \Illuminate\Support\Str::limit($message->body, 110) }}</small>
-                            </div>
-                            <span class="text-nowrap text-sm">
-                                {{ $message->channel->label() }}
-                                <small class="d-block text-body text-end">{{ $message->covered_by_package ? __('Package') : 'TZS '.number_format($message->cost) }}</small>
-                            </span>
-                        </li>
-                    @empty
-                        <li class="list-group-item"><div class="emca-empty py-3">{{ __('No messages yet.') }}</div></li>
-                    @endforelse
-                </ul>
-            </div>
         </div>
     </div>
+
 @endsection
+
+@push('modals')
+    @include('admin.events.partials.guests-modal')
+    @include('admin.events.partials.messages-modal')
+    @include('admin.events.partials.activity-modal')
+@endpush

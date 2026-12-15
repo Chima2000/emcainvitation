@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\OnboardHost;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreHostRequest;
 use App\Http\Requests\Admin\UpdateHostRequest;
+use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\SmsGateway;
 use App\Support\WorldLocations;
 use App\UserRole;
 use Illuminate\Contracts\View\View;
@@ -59,44 +62,52 @@ class UserController extends Controller
         return view('admin.users.show', [
             'user' => $user,
             'events' => $user->events()->with('package:id,name')->withCount('guests')->latest('event_date')->limit(10)->get(),
-            'transactions' => $user->walletTransactions()->with(['event:id,title', 'recorder:id,name'])->latest()->paginate(10, ['*'], 'statement')->withQueryString(),
+            'transactions' => $user->walletTransactions()->with(['event:id,public_id,title', 'recorder:id,name'])->latest()->paginate(10, ['*'], 'statement')->withQueryString(),
             'topUps' => $user->topUpRequests()->latest()->limit(8)->get(),
             'spent' => (int) -$user->walletTransactions()->where('amount', '<', 0)->sum('amount'),
             'toppedUp' => (int) $user->walletTransactions()->where('amount', '>', 0)->sum('amount'),
+            'activities' => ActivityLog::query()
+                ->where('user_id', $user->id)
+                ->with('event:id,public_id,title')
+                ->latest('created_at')
+                ->limit(12)
+                ->get(),
         ]);
     }
 
-    public function store(StoreHostRequest $request): RedirectResponse
+    public function store(StoreHostRequest $request, OnboardHost $onboardHost, SmsGateway $smsGateway): RedirectResponse
     {
         $validated = $request->safe()->only([
             'first_name',
             'last_name',
             'phone',
             'email',
-            'password',
         ]);
 
-        $location = WorldLocations::normalize($request->validated());
+        $result = $onboardHost->handle($validated);
 
-        User::query()->create([
-            ...$validated,
-            ...$location,
-            'name' => trim($validated['first_name'].' '.$validated['last_name']),
-            'role' => UserRole::Host,
-            'profile_completed_at' => $location === [] ? null : now(),
-        ]);
+        $status = match (true) {
+            $result['smsSent'] => __('Host account saved. A temporary password was sent by SMS.'),
+            $smsGateway->isConfigured() => __('Host account saved. The text could not be sent, so share this temporary password with the host: :password', [
+                'password' => $result['temporaryPassword'],
+            ]),
+            default => __('Host account saved. SMS is not set up, so share this temporary password with the host: :password', [
+                'password' => $result['temporaryPassword'],
+            ]),
+        };
 
         return redirect()
             ->route('admin.users.index')
-            ->with('status', __('Host account saved.'));
+            ->with('status', $status);
     }
 
-    public function edit(User $user): View
+    public function edit(User $user): RedirectResponse
     {
         Gate::authorize('update', $user);
 
-        return view('admin.users.edit', [
+        return redirect()->route('admin.users.show', [
             'user' => $user,
+            'edit' => 1,
         ]);
     }
 
@@ -131,8 +142,12 @@ class UserController extends Controller
         $user->update($attributes);
 
         return redirect()
-            ->route($user->isLead() ? 'admin.leads.index' : 'admin.users.index')
-            ->with('status', $user->isLead() ? __('Lead updated.') : __('Host updated.'));
+            ->route('admin.users.show', $user)
+            ->with('status', match (true) {
+                $user->isSuperAdmin() => __('Account updated.'),
+                $user->isLead() => __('Lead updated.'),
+                default => __('Host updated.'),
+            });
     }
 
     public function destroy(User $user): RedirectResponse

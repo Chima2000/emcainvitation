@@ -112,3 +112,16 @@ function lastSentSmsCode(): string
 
     return $matches[1];
 }
+
+/**
+ * Complete the door-staff SMS OTP challenge for the current test session.
+ */
+function unlockDoorStaff(string $token): void
+{
+    fakeSmsGateway();
+
+    test()->post(route('doors.otp.send', $token))->assertRedirect(route('doors.show', $token));
+    test()->post(route('doors.otp.verify', $token), [
+        'code' => lastSentSmsCode(),
+    ])->assertRedirect(route('doors.show', $token));
+}

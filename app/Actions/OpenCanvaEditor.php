@@ -8,6 +8,7 @@ use App\Models\InvitationTemplate;
 use App\Models\User;
 use App\Support\CanvaClient;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class OpenCanvaEditor
@@ -20,17 +21,29 @@ class OpenCanvaEditor
     /**
      * @param  array{context: string, event_id?: int, template_id?: int, return_route?: string}  $context
      */
-    public function handle(User $user, array $context, ?string $existingDesignId = null, ?string $title = null): string
-    {
+    public function handle(
+        User $user,
+        array $context,
+        ?string $existingDesignId = null,
+        ?string $title = null,
+        ?string $seedPath = null,
+    ): string {
         if (! $this->canva->isConfigured()) {
             throw CanvaException::notConfigured();
         }
 
         $accessToken = $this->tokens->accessToken($user);
 
-        $design = filled($existingDesignId)
-            ? $this->canva->getDesign($accessToken, $existingDesignId)
-            : $this->canva->createDesign($accessToken, $title ?: __('Invitation card'));
+        if (filled($existingDesignId)) {
+            $design = $this->canva->getDesign($accessToken, $existingDesignId);
+        } else {
+            $assetId = $this->seedAssetId($accessToken, $seedPath);
+            $design = $this->canva->createDesign(
+                $accessToken,
+                $title ?: __('Invitation card'),
+                $assetId,
+            );
+        }
 
         $this->rememberDesign($user, $context, (string) $design['id']);
 
@@ -51,10 +64,20 @@ class OpenCanvaEditor
             ? $event->card_design['canva_design_id']
             : null;
 
+        $event->loadMissing('template');
+
         if ($designId === null) {
-            $event->loadMissing('template');
             $fromTemplate = $event->template?->canva_design_id;
             $designId = is_string($fromTemplate) && $fromTemplate !== '' ? $fromTemplate : null;
+        }
+
+        $seedPath = is_string($event->card_design['background_path'] ?? null)
+            ? $event->card_design['background_path']
+            : null;
+
+        if (! filled($seedPath)) {
+            $fromTemplate = $event->template?->background_path;
+            $seedPath = is_string($fromTemplate) && $fromTemplate !== '' ? $fromTemplate : null;
         }
 
         return $this->handle(
@@ -65,18 +88,21 @@ class OpenCanvaEditor
             ],
             $designId,
             $event->title ?: __('Invitation card'),
+            $seedPath,
         );
     }
 
     public function forLibrary(User $user): string
     {
         $designId = is_string($user->canva_design_id ?? null) ? $user->canva_design_id : null;
+        $seedPath = is_string($user->canva_background_path ?? null) ? $user->canva_background_path : null;
 
         return $this->handle(
             $user,
             ['context' => 'library'],
             $designId,
             __('Invitation card'),
+            $seedPath,
         );
     }
 
@@ -90,6 +116,7 @@ class OpenCanvaEditor
             ],
             $template?->canva_design_id,
             $template?->name ?: __('Card template'),
+            $template?->background_path,
         );
     }
 
@@ -101,6 +128,21 @@ class OpenCanvaEditor
         $payload = Cache::pull($this->cacheKey($correlationState));
 
         return is_array($payload) ? $payload : null;
+    }
+
+    private function seedAssetId(string $accessToken, ?string $seedPath): ?string
+    {
+        if (! filled($seedPath) || ! Storage::disk('public')->exists($seedPath)) {
+            return null;
+        }
+
+        $bytes = Storage::disk('public')->get($seedPath);
+
+        if (! is_string($bytes) || $bytes === '') {
+            return null;
+        }
+
+        return $this->canva->uploadAsset($accessToken, $bytes, basename($seedPath));
     }
 
     /**

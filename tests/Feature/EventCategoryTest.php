@@ -284,7 +284,7 @@ test('creating an event uses the host profile name and saves selected dress code
         ]));
     $event = $host->events()->sole();
 
-    $response->assertRedirect(route('events.show', $event));
+    $response->assertRedirect(route('events.guests.index', ['event' => $event, 'modal' => 'add']));
     $this->assertDatabaseHas('events', [
         'id' => $event->id,
         'host_name' => 'Neema Mushi',
@@ -311,7 +311,7 @@ test('a host can choose an organization name for the invitation', function () {
         ]));
     $event = $host->events()->sole();
 
-    $response->assertRedirect(route('events.show', $event));
+    $response->assertRedirect(route('events.guests.index', ['event' => $event, 'modal' => 'add']));
     $this->assertDatabaseHas('events', [
         'id' => $event->id,
         'host_name' => 'Upendo Foundation',

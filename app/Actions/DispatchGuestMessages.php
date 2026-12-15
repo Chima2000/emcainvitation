@@ -13,6 +13,7 @@ use App\Models\User;
 use App\PledgeStatus;
 use App\RsvpStatus;
 use App\ServiceItem;
+use App\Support\EventEntitlements;
 use App\Support\SystemSettings;
 use App\WalletEntryType;
 use Illuminate\Database\Eloquent\Collection;
@@ -31,6 +32,8 @@ class DispatchGuestMessages
      */
     public function handle(Event $event, MessagePurpose $purpose, MessageChannel $channel, string $audience = 'waiting', ?int $groupId = null): array
     {
+        EventEntitlements::for($event)->assertCanSend($purpose);
+
         $sendsThroughGateway = self::sendsThroughGateway($channel);
 
         return DB::transaction(function () use ($event, $purpose, $channel, $sendsThroughGateway, $audience, $groupId): array {
@@ -144,6 +147,8 @@ class DispatchGuestMessages
      */
     public function quote(Event $event, MessagePurpose $purpose, MessageChannel $channel, string $audience = 'waiting', ?int $groupId = null): array
     {
+        EventEntitlements::for($event)->assertCanSend($purpose);
+
         $event->loadMissing('user');
         $guests = $this->recipients($event, $purpose, $audience, $groupId);
         $unitPrice = $this->unitPrice($purpose, $channel);
@@ -210,7 +215,7 @@ class DispatchGuestMessages
         }
 
         return match ($purpose) {
-            MessagePurpose::Invitation => $query->whereNull('sent_at')->get(),
+            MessagePurpose::Invitation => $query->whereNull('sent_at')->whereNotNull('card_issued_at')->get(),
             MessagePurpose::Reminder => $query
                 ->where('rsvp_status', RsvpStatus::Pending)
                 ->whereDoesntHave('messages', function ($messages): void {

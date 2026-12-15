@@ -3,13 +3,17 @@
 namespace App\Support;
 
 use App\Models\EventCategory;
+use App\Services\EventMessageService;
 use Illuminate\Support\Collection;
 
 /**
- * Sample invitation wording that changes with the event category.
+ * Example invitation wording that changes with the event category.
+ * The card lines and the hosts line come from the per-category examples in
+ * `config/event_messages.php`; title, venue and dress code come from the family below.
  *
  * @phpstan-type Wording array{
  *     kicker: string,
+ *     hosts_line: string,
  *     headline: string,
  *     invite_line: string,
  *     guest_title_line: string,
@@ -28,7 +32,10 @@ final class CategoryCardWording
      */
     public static function for(?string $slug): array
     {
-        return self::families()[self::familyFor($slug)];
+        return array_merge(
+            self::families()[self::familyFor($slug)],
+            app(EventMessageService::class)->examplesFor($slug),
+        );
     }
 
     /**

@@ -3,43 +3,54 @@
 use App\Models\Event;
 use App\Models\Guest;
 use App\Models\User;
+use App\RsvpStatus;
+use Illuminate\Pagination\LengthAwarePaginator;
 
-test('the guest table keeps guests after the fifth behind next', function () {
+test('the guests page paginates long lists and keeps filters', function () {
     $host = User::factory()->create();
     $event = Event::factory()->for($host)->create();
 
-    foreach (range(1, 6) as $minutesAgo) {
+    foreach (range(1, 16) as $n) {
         Guest::factory()->for($event)->create([
-            'name' => 'Guest '.$minutesAgo,
-            'created_at' => now()->subMinutes($minutesAgo),
-        ]);
-    }
-
-    $page = $this->actingAs($host)->get(route('events.show', $event));
-
-    $page->assertOk()
-        ->assertSee(__('Next'), false)
-        ->assertSee('data-guest-row-next', false)
-        ->assertSee('Guest 1')
-        ->assertSee('Guest 6');
-
-    expect($page->getContent())->toMatch('/data-guest-row\s+hidden[\s\S]*?Guest 6/');
-});
-
-test('the guest table shows every guest when there are five or fewer', function () {
-    $host = User::factory()->create();
-    $event = Event::factory()->for($host)->create();
-
-    foreach (range(1, 5) as $minutesAgo) {
-        Guest::factory()->for($event)->create([
-            'name' => 'Guest '.$minutesAgo,
-            'created_at' => now()->subMinutes($minutesAgo),
+            'name' => 'Guest '.$n,
+            'created_at' => now()->subMinutes($n),
         ]);
     }
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.guests.index', $event))
         ->assertOk()
-        ->assertDontSee('data-guest-row-next', false)
-        ->assertDontSee('data-guest-row hidden', false);
+        ->assertDontSee(__('Show guests'))
+        ->assertViewHas('guests', function (LengthAwarePaginator $guests): bool {
+            return $guests->count() === 15
+                && $guests->total() === 16
+                && $guests->first()?->name === 'Guest 1';
+        });
+
+    $this->actingAs($host)
+        ->get(route('events.guests.index', ['event' => $event, 'page' => 2]))
+        ->assertOk()
+        ->assertViewHas('guests', function (LengthAwarePaginator $guests): bool {
+            return $guests->count() === 1
+                && $guests->first()?->name === 'Guest 16';
+        });
+});
+
+test('rsvp filter on the guests page shows only matching replies', function () {
+    $host = User::factory()->create();
+    $event = Event::factory()->for($host)->create();
+    Guest::factory()->for($event)->create([
+        'name' => 'Waiting Asha',
+        'rsvp_status' => RsvpStatus::Pending,
+    ]);
+    Guest::factory()->for($event)->attending()->create(['name' => 'Yes Neema']);
+
+    $this->actingAs($host)
+        ->get(route('events.guests.index', ['event' => $event, 'rsvp' => 'attending']))
+        ->assertOk()
+        ->assertViewHas('rsvpFilter', 'attending')
+        ->assertViewHas('guests', function (LengthAwarePaginator $guests): bool {
+            return $guests->count() === 1
+                && $guests->first()?->name === 'Yes Neema';
+        });
 });

@@ -31,7 +31,7 @@ class CanvaClient
     {
         return trim((string) config(
             'services.canva.scopes',
-            'design:content:write design:content:read design:meta:read'
+            'design:content:write design:content:read design:meta:read asset:write'
         ));
     }
 
@@ -99,19 +99,92 @@ class CanvaClient
     }
 
     /**
+     * Upload an image into the user's Canva asset library and return the asset id.
+     */
+    public function uploadAsset(string $accessToken, string $bytes, string $filename): string
+    {
+        $name = Str::limit(basename($filename) ?: 'invitation-card.png', 50, '');
+
+        try {
+            $create = Http::baseUrl(self::ApiBase)
+                ->timeout(self::TimeoutSeconds)
+                ->connectTimeout(self::ConnectTimeoutSeconds)
+                ->withToken($accessToken)
+                ->acceptJson()
+                ->withBody($bytes, 'application/octet-stream')
+                ->withHeaders([
+                    'Asset-Upload-Metadata' => json_encode([
+                        'name_base64' => base64_encode($name),
+                    ], JSON_THROW_ON_ERROR),
+                ])
+                ->post('/asset-uploads');
+        } catch (ConnectionException $exception) {
+            throw CanvaException::requestFailed($exception->getMessage());
+        }
+
+        if (! $create->successful()) {
+            throw CanvaException::requestFailed($create->json('message') ?? '');
+        }
+
+        $status = (string) $create->json('job.status');
+        $jobId = $create->json('job.id');
+        $assetId = $create->json('job.asset.id');
+
+        for ($attempt = 0; $attempt < 12 && $status !== 'success'; $attempt++) {
+            if ($status === 'failed') {
+                throw CanvaException::requestFailed((string) ($create->json('job.error.message') ?? ''));
+            }
+
+            if (! is_string($jobId) || $jobId === '') {
+                throw CanvaException::requestFailed();
+            }
+
+            if ($attempt > 0 || $status === 'in_progress') {
+                if ($attempt > 0) {
+                    usleep(400_000);
+                }
+
+                $job = $this->api($accessToken)->get('/asset-uploads/'.$jobId);
+
+                if (! $job->successful()) {
+                    throw CanvaException::requestFailed($job->json('message') ?? '');
+                }
+
+                $status = (string) $job->json('job.status');
+                $assetId = $job->json('job.asset.id');
+
+                if ($status === 'failed') {
+                    throw CanvaException::requestFailed((string) ($job->json('job.error.message') ?? ''));
+                }
+            }
+        }
+
+        if ($status !== 'success' || ! is_string($assetId) || $assetId === '') {
+            throw CanvaException::requestFailed(__('The Canva upload did not finish in time.'));
+        }
+
+        return $assetId;
+    }
+
+    /**
      * @return array{id: string, title?: string, urls: array{edit_url: string, view_url: string}}
      */
-    public function createDesign(string $accessToken, string $title): array
+    public function createDesign(string $accessToken, string $title, ?string $assetId = null): array
     {
-        $response = $this->api($accessToken)
-            ->post('/designs', [
-                'design_type' => [
-                    'type' => 'custom',
-                    'width' => (int) config('services.canva.design_width', 1080),
-                    'height' => (int) config('services.canva.design_height', 1520),
-                ],
-                'title' => Str::limit($title, 255, ''),
-            ]);
+        $payload = [
+            'design_type' => [
+                'type' => 'custom',
+                'width' => (int) config('services.canva.design_width', 1080),
+                'height' => (int) config('services.canva.design_height', 1520),
+            ],
+            'title' => Str::limit($title, 255, ''),
+        ];
+
+        if (filled($assetId)) {
+            $payload['asset_id'] = $assetId;
+        }
+
+        $response = $this->api($accessToken)->post('/designs', $payload);
 
         if (! $response->successful()) {
             throw CanvaException::requestFailed($response->json('message') ?? '');

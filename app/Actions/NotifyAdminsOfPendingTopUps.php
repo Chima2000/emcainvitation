@@ -44,7 +44,7 @@ class NotifyAdminsOfPendingTopUps
 
     private function message(int $pendingCount, ?TopUpRequest $latest): string
     {
-        $latest?->loadMissing('user:id,name');
+        $latest?->loadMissing('user:id,public_id,name');
 
         $base = trans_choice(
             ':app: :count top-up is waiting for confirmation.|:app: :count top-ups are waiting for confirmation.',

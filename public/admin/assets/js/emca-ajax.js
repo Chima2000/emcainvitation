@@ -1,5 +1,5 @@
 /**
- * Submits forms in the background, shows a loading state on the button and a slim progress bar,
+ * Submits forms in the background, shows a loading state on the button and a page-loading indicator,
  * then swaps the changed parts of the page instead of letting the browser reload it.
  *
  * Markup contract:
@@ -37,8 +37,9 @@
 
     const progress = (() => {
         let bar = null;
-        let timer = null;
-        let value = 0;
+        let clickTimer = null;
+        let finishTimer = null;
+        let clickActive = false;
         let active = 0;
 
         const element = () => {
@@ -46,52 +47,65 @@
                 bar = document.createElement('div');
                 bar.className = 'emca-progress';
                 bar.setAttribute('aria-hidden', 'true');
-                bar.innerHTML = '<div class="emca-progress-bar"></div>';
+                bar.innerHTML = `<div class="emca-progress-dots">${Array.from({ length: 11 }, () => '<span class="emca-progress-dot"></span>').join('')}</div>`;
                 document.body.appendChild(bar);
             }
 
             return bar;
         };
 
-        const set = (next) => {
-            value = next;
-            element().firstElementChild.style.transform = `scaleX(${next})`;
+        const show = () => {
+            const indicator = element();
+
+            window.clearTimeout(finishTimer);
+            indicator.classList.remove('is-done');
+            indicator.classList.add('is-active');
+        };
+
+        const hide = () => {
+            if (active > 0 || clickActive) {
+                return;
+            }
+
+            const indicator = element();
+            indicator.classList.remove('is-active');
+            indicator.classList.add('is-done');
+            window.clearTimeout(finishTimer);
+            finishTimer = window.setTimeout(() => {
+                if (active === 0 && !clickActive) {
+                    indicator.classList.remove('is-done');
+                }
+            }, 420);
         };
 
         return {
             start() {
                 active++;
-                element().classList.remove('is-done');
-                element().classList.add('is-active');
-
-                if (active > 1) {
-                    return;
-                }
-
-                set(0.08);
-                window.clearInterval(timer);
-                timer = window.setInterval(() => {
-                    if (value < 0.92) {
-                        set(value + (0.92 - value) * 0.07);
-                    }
-                }, 180);
+                show();
             },
             done() {
                 active = Math.max(0, active - 1);
 
-                if (active > 0) {
-                    return;
-                }
-
-                window.clearInterval(timer);
-                set(1);
-                element().classList.add('is-done');
-                window.setTimeout(() => {
-                    if (active === 0) {
-                        element().classList.remove('is-active', 'is-done');
-                        set(0);
-                    }
-                }, 420);
+                hide();
+            },
+            flash(duration = 800) {
+                clickActive = true;
+                show();
+                window.clearTimeout(clickTimer);
+                clickTimer = window.setTimeout(() => {
+                    clickActive = false;
+                    hide();
+                }, duration);
+            },
+            isActive() {
+                return active > 0 || clickActive;
+            },
+            reset() {
+                active = 0;
+                clickActive = false;
+                window.clearTimeout(clickTimer);
+                window.clearTimeout(finishTimer);
+                bar?.classList.remove('is-active', 'is-done');
             },
         };
     })();
@@ -555,10 +569,139 @@
         }
     };
 
+    const hideNearestDropdown = (from) => {
+        const dropdown = from.closest('.dropdown');
+        const toggle = dropdown?.querySelector('[data-bs-toggle="dropdown"]');
+
+        if (! toggle || ! window.bootstrap?.Dropdown) {
+            return;
+        }
+
+        window.bootstrap.Dropdown.getInstance(toggle)?.hide();
+    };
+
+    const waitForEmcaConfirm = async () => {
+        if (typeof window.emcaConfirm === 'function') {
+            return window.emcaConfirm;
+        }
+
+        for (let attempt = 0; attempt < 100; attempt += 1) {
+            await new Promise((resolve) => window.setTimeout(resolve, 50));
+
+            if (typeof window.emcaConfirm === 'function') {
+                return window.emcaConfirm;
+            }
+        }
+
+        return null;
+    };
+
+    const afterDropdownClosed = () => new Promise((resolve) => {
+        window.requestAnimationFrame(() => {
+            window.setTimeout(resolve, 180);
+        });
+    });
+
+    // Host + admin Sign out: always SweetAlert (never the browser confirm box).
+    document.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-emca-sign-out]');
+
+        if (! (button instanceof HTMLElement)) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const form = button.closest('form[data-emca-sign-out-form]');
+
+        if (! (form instanceof HTMLFormElement) || form.dataset.emcaBusy === '1') {
+            return;
+        }
+
+        hideNearestDropdown(button);
+
+        afterDropdownClosed()
+            .then(() => waitForEmcaConfirm())
+            .then(async (confirmFn) => {
+                if (typeof confirmFn !== 'function') {
+                    console.error('emcaConfirm is not available; sign out was cancelled.');
+
+                    return false;
+                }
+
+                try {
+                    return await confirmFn({
+                        title: form.dataset.emcaConfirmTitle || undefined,
+                        text: form.dataset.emcaConfirm,
+                        confirmButtonText: form.dataset.emcaConfirmOk || undefined,
+                        cancelButtonText: form.dataset.emcaConfirmCancel || undefined,
+                        target: 'body',
+                    });
+                } catch (error) {
+                    console.error(error);
+
+                    return confirmFn({
+                        title: form.dataset.emcaConfirmTitle || undefined,
+                        text: form.dataset.emcaConfirm,
+                        confirmButtonText: form.dataset.emcaConfirmOk || undefined,
+                        cancelButtonText: form.dataset.emcaConfirmCancel || undefined,
+                        target: 'body',
+                    });
+                }
+            })
+            .then((confirmed) => {
+                if (! confirmed) {
+                    return;
+                }
+
+                form.dataset.emcaBusy = '1';
+                progress.start();
+                HTMLFormElement.prototype.submit.call(form);
+            });
+    });
+
+    document.addEventListener('click', (event) => {
+        const control = event.target instanceof Element
+            ? event.target.closest('a')
+            : null;
+
+        if (!(control instanceof HTMLAnchorElement)
+            || control.matches(':disabled')
+            || control.getAttribute('aria-disabled') === 'true'
+            || !control.href
+            || control.hasAttribute('download')
+            || (control.target && control.target !== '_self')
+            || event.metaKey
+            || event.ctrlKey
+            || event.shiftKey
+            || event.altKey) {
+            return;
+        }
+
+        window.queueMicrotask(() => {
+            if (event.defaultPrevented) {
+                return;
+            }
+
+            const nextUrl = new URL(control.href, window.location.href);
+
+            if (['http:', 'https:'].includes(nextUrl.protocol)
+                && nextUrl.href.split('#')[0] !== window.location.href.split('#')[0]) {
+                progress.flash(10000);
+            }
+        });
+    }, true);
+
     window.addEventListener('submit', (event) => {
         const form = event.target;
 
         if (!(form instanceof HTMLFormElement) || event.defaultPrevented) {
+            return;
+        }
+
+        // SweetAlert (emca-swal) owns data-emca-confirm; do not mark busy until the user accepts.
+        if (form.dataset.emcaConfirm && form.dataset.emcaConfirmed !== '1') {
             return;
         }
 
@@ -599,7 +742,7 @@
 
         document.querySelectorAll('form[data-emca-busy]').forEach((form) => delete form.dataset.emcaBusy);
         document.querySelectorAll('.emca-is-loading').forEach((button) => setLoading(button, false));
-        document.querySelector('.emca-progress')?.classList.remove('is-active', 'is-done');
+        progress.reset();
     });
 
     window.addEventListener('popstate', () => {

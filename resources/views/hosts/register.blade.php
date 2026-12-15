@@ -106,7 +106,7 @@
             }
 
             event.preventDefault();
-            window.alert(form.dataset.termsAlert || '');
+            window.emcaAlert({ icon: 'warning', text: form.dataset.termsAlert || '' });
             checkbox.focus();
         });
     </script>

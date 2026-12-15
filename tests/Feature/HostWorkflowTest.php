@@ -43,7 +43,7 @@ test('a guest group receives the invitation while the other waiting guests stay 
     $this->actingAs($host)->post(route('events.groups.store', $event), [
         'name' => 'Family table',
         'guest_ids' => [$chosen->id],
-    ])->assertRedirect(route('events.show', $event).'#guests');
+    ])->assertRedirect(route('events.guests.index', $event));
 
     $group = $event->guestGroups()->sole();
 

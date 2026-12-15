@@ -21,14 +21,23 @@ class GuestFactory extends Factory
     public function definition(): array
     {
         return [
-            'event_id' => Event::factory(),
+            'event_id' => Event::factory()->published(),
             'name' => fake()->name(),
             'party_size' => 1,
             'is_vip' => false,
             'rsvp_status' => RsvpStatus::Pending,
             'serial' => 'EM-'.fake()->unique()->numerify('######'),
             'token' => Str::random(40),
+            'card_issued_at' => now(),
         ];
+    }
+
+    public function awaitingCard(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'claim_token' => Str::random(40),
+            'card_issued_at' => null,
+        ]);
     }
 
     /**

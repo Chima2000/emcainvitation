@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\GuestGender;
+use App\Models\Concerns\HasPublicId;
 use App\RsvpStatus;
+use App\Support\EventPledgeGate;
 use Database\Factories\GuestFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,11 +14,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'phone', 'email', 'gender', 'party_size', 'table_name', 'is_vip', 'rsvp_status', 'notes'])]
+#[Fillable(['name', 'phone', 'email', 'gender', 'party_size', 'table_name', 'is_vip', 'rsvp_status', 'notes', 'meal_preference'])]
 class Guest extends Model
 {
     /** @use HasFactory<GuestFactory> */
     use HasFactory;
+
+    use HasPublicId;
 
     /**
      * @return array<string, string>
@@ -31,7 +35,63 @@ class Guest extends Model
             'sent_at' => 'datetime',
             'opened_at' => 'datetime',
             'checked_in_at' => 'datetime',
+            'card_issued_at' => 'datetime',
         ];
+    }
+
+    public function cardIsIssued(): bool
+    {
+        return $this->card_issued_at !== null;
+    }
+
+    public function invitationIsPublic(): bool
+    {
+        $event = $this->event;
+
+        if ($event === null) {
+            return false;
+        }
+
+        if (! EventPledgeGate::requiresPaidPledge($event)) {
+            return true;
+        }
+
+        return $this->cardIsIssued();
+    }
+
+    public function claimUrl(): ?string
+    {
+        if (! filled($this->claim_token)) {
+            return null;
+        }
+
+        return route('events.pledge-claim.show', $this->claim_token);
+    }
+
+    public function doorUrl(): ?string
+    {
+        if (! filled($this->door_token)) {
+            return null;
+        }
+
+        return route('doors.show', $this->door_token);
+    }
+
+    public function doorWhatsAppUrl(): ?string
+    {
+        $url = $this->doorUrl();
+        $phone = $this->internationalPhone();
+
+        if ($url === null || $phone === null) {
+            return null;
+        }
+
+        $message = __('Door check-in for :event: :url', [
+            'event' => $this->event?->title ?? '',
+            'url' => $url,
+        ]);
+
+        return 'https://wa.me/'.$phone.'?text='.rawurlencode($message);
     }
 
     /**
@@ -48,6 +108,22 @@ class Guest extends Model
     public function pledges(): HasMany
     {
         return $this->hasMany(Pledge::class);
+    }
+
+    /**
+     * @return HasMany<GuestGalaPhoto, $this>
+     */
+    public function galaPhotos(): HasMany
+    {
+        return $this->hasMany(GuestGalaPhoto::class);
+    }
+
+    /**
+     * @return HasMany<GuestWish, $this>
+     */
+    public function wishes(): HasMany
+    {
+        return $this->hasMany(GuestWish::class);
     }
 
     /**
@@ -94,9 +170,9 @@ class Guest extends Model
     public function invitationMessage(): string
     {
         $event = $this->event;
-        $when = $event->event_date->timezone(config('app.timezone'))->translatedFormat('l, j F Y, g:i A');
+        $when = $event->event_date->timezone($event->timezone ?: config('app.timezone'))->translatedFormat('l, j F Y, g:i A');
 
-        return __('Hello :name, :hosts invites you to :title on :when at :venue. Your card number is :serial. It can be used once at the door. Open your card: :url', [
+        $message = __('Hello :name, :hosts invites you to :title on :when at :venue. Your card number is :serial. It can be used once at the door. Open your card: :url', [
             'name' => $this->name,
             'hosts' => $event->hostsLabel(),
             'title' => $event->title,
@@ -105,10 +181,22 @@ class Guest extends Model
             'serial' => $this->serial,
             'url' => route('invitations.show', $this->token),
         ]);
+
+        $maps = $event->mapsLink();
+
+        if ($maps !== null) {
+            $message .= ' '.__('Directions: :url', ['url' => $maps]);
+        }
+
+        return $message;
     }
 
     public function whatsAppUrl(): ?string
     {
+        if (! $this->cardIsIssued()) {
+            return null;
+        }
+
         $phone = $this->internationalPhone();
 
         if ($phone === null) {
@@ -120,6 +208,10 @@ class Guest extends Model
 
     public function smsUrl(): ?string
     {
+        if (! $this->cardIsIssued()) {
+            return null;
+        }
+
         $phone = $this->internationalPhone();
 
         if ($phone === null) {

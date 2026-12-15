@@ -53,19 +53,11 @@ test('registration stores a host and ignores a submitted role', function () {
         'password_confirmation' => 'Secret@12',
         'terms' => '1',
         'role' => UserRole::SuperAdmin->value,
-    ])->assertRedirect(route('register.profile'));
+    ])->assertRedirect(route('register.subscription'));
 
     expect(session('pending_registration.phone'))->toBe('+255712345678')
         ->and(session('pending_registration.email'))->toBe('amina@example.com')
         ->and(User::query()->count())->toBe(0);
-
-    $this->put(route('register.profile.update'), [
-        'country' => 'Tanzania',
-        'region' => 'Arusha',
-        'district' => 'Meru District',
-        'ward' => 'Akheri',
-        'street' => 'Nkoaranga Road',
-    ]);
 
     $this->post(route('register.subscription.payment'), [
         'period' => SubscriptionPeriod::Week->value,
@@ -111,14 +103,6 @@ test('a host signs in with the local number and the password used at registratio
         'password' => 'Secret@12',
         'password_confirmation' => 'Secret@12',
         'terms' => '1',
-    ]);
-
-    $this->put(route('register.profile.update'), [
-        'country' => 'Tanzania',
-        'region' => 'Arusha',
-        'district' => 'Meru District',
-        'ward' => 'Akheri',
-        'street' => 'Nkoaranga Road',
     ]);
 
     $this->post(route('register.subscription.payment'), [
@@ -199,7 +183,8 @@ test('sign-in rejects a wrong password', function () {
         ->assertRedirect(route('login'))
         ->assertSessionHasErrors([
             'phone' => __('These credentials do not match our records.'),
-        ]);
+        ])
+        ->assertSessionMissing('status');
 
     $this->assertGuest();
 });
@@ -220,7 +205,10 @@ test('a host signs in on the overview even after opening another page', function
 
     $this->get(route('dashboard'))
         ->assertOk()
-        ->assertSee(__('Overview'), false);
+        ->assertSee(__('Overview'), false)
+        ->assertSee('data-emca-swal-icon="success"', false)
+        ->assertSee('data-emca-swal-title="'.e(__('Successful')).'"', false)
+        ->assertSee(__('Successfully logged in.'), false);
 });
 
 test('the seeded super admin signs in with 0692586046 and opens the admin dashboard', function () {
@@ -229,7 +217,8 @@ test('the seeded super admin signs in with 0692586046 and opens the admin dashbo
     $this->post(route('login'), [
         'phone' => '0692586046',
         'password' => 'Chima@97!',
-    ])->assertRedirect(route('admin.dashboard'));
+    ])->assertRedirect(route('admin.dashboard'))
+        ->assertSessionHas('status', __('Successfully logged in.'));
 
     $admin = User::query()->where('phone', '+255692586046')->first();
 

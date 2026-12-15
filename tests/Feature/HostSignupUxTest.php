@@ -37,23 +37,15 @@ test('a host account is created only after subscription payment details are subm
 
     $this->get(route('register', ['plan' => SubscriptionPeriod::Month->value]))
         ->assertOk()
-        ->assertSee(__('You chose the :plan hosting plan. Verify your phone, add your location, then pay to create the account.', [
+        ->assertSee(__('You chose the :plan hosting plan. Verify your phone, then pay to create the account. You can add your location after you sign in.', [
             'plan' => SubscriptionPeriod::Month->label(),
         ]), false);
 
     $this->post(route('register'), signupHostDetails())
-        ->assertRedirect(route('register.profile'));
+        ->assertRedirect(route('register.subscription'));
 
     expect(User::query()->count())->toBe(0);
     $this->assertGuest();
-
-    $this->put(route('register.profile.update'), [
-        'country' => 'Tanzania',
-        'region' => 'Arusha',
-        'district' => 'Meru District',
-        'ward' => 'Akheri',
-        'street' => 'Nkoaranga Road',
-    ])->assertRedirect(route('register.subscription', ['period' => SubscriptionPeriod::Month->value]));
 
     expect(User::query()->count())->toBe(0)
         ->and(session(ChosenSubscriptionPlan::SessionKey))->toBe(SubscriptionPeriod::Month->value);
@@ -68,8 +60,8 @@ test('a host account is created only after subscription payment details are subm
     $user = User::query()->sole();
 
     expect($user->phone)->toBe('+255712345678')
-        ->and($user->country)->toBe('Tanzania')
-        ->and($user->hasCompletedProfile())->toBeTrue()
+        ->and($user->country)->toBeNull()
+        ->and($user->hasCompletedProfile())->toBeFalse()
         ->and($user->hasActiveSubscription())->toBeFalse()
         ->and($user->topUpRequests()->where('status', TopUpStatus::Pending)->count())->toBe(1);
 
@@ -117,7 +109,40 @@ test('location lookup endpoints return searchable country and region lists', fun
         ->assertOk()
         ->assertJsonFragment(['name' => 'Kenya']);
 
+    $this->getJson(route('locations.countries', ['q' => 'United Republic of Tanzania']))
+        ->assertOk()
+        ->assertJsonFragment(['name' => 'Tanzania']);
+
+    $this->getJson(route('locations.countries', ['q' => 'DR Congo']))
+        ->assertOk()
+        ->assertJsonFragment(['name' => 'Democratic Republic of the Congo']);
+
     $this->getJson(route('locations.regions', ['country' => 'Kenya', 'q' => 'Nai']))
         ->assertOk()
-        ->assertJsonFragment(['items' => ['Nairobi City']]);
+        ->assertJsonFragment(['Nairobi']);
+
+    $this->getJson(route('locations.wards', [
+        'country' => 'Kenya',
+        'region' => 'Nairobi',
+        'district' => 'Dagoretti',
+        'q' => 'Kawangware',
+    ]))
+        ->assertOk()
+        ->assertJsonFragment(['Kawangware']);
+
+    $this->getJson(route('locations.districts', [
+        'country' => 'Uganda',
+        'region' => 'Central',
+        'q' => 'Kampala',
+    ]))
+        ->assertOk()
+        ->assertJsonFragment(['Kampala']);
+
+    $this->getJson(route('locations.streets', [
+        'country' => 'Tanzania',
+        'region' => 'Arusha',
+        'q' => '1st',
+    ]))
+        ->assertOk()
+        ->assertJsonFragment(['1st Street']);
 });

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Models\Concerns\HasPublicId;
 use App\Support\TanzanianPhone;
 use App\UserRole;
 use Database\Factories\UserFactory;
@@ -33,7 +34,7 @@ use Illuminate\Notifications\Notifiable;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, HasPublicId, Notifiable;
 
     /**
      * @var array<string, mixed>
@@ -54,6 +55,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => UserRole::class,
             'profile_completed_at' => 'datetime',
+            'must_change_password' => 'boolean',
             'wallet_balance' => 'integer',
             'phone_verified_at' => 'datetime',
             'subscription_ends_at' => 'datetime',
@@ -152,8 +154,47 @@ class User extends Authenticatable
         return $this->profile_completed_at !== null;
     }
 
+    public function mustChangePassword(): bool
+    {
+        return (bool) $this->must_change_password;
+    }
+
     public function localPhone(): string
     {
         return TanzanianPhone::toLocal($this->phone);
+    }
+
+    public static function phoneIsRegistered(string $phone): bool
+    {
+        return static::query()->whereIn('phone', self::phoneLookupValues($phone))->exists();
+    }
+
+    public static function emailIsRegistered(string $email): bool
+    {
+        return static::query()
+            ->whereRaw('LOWER(email) = ?', [mb_strtolower(trim($email))])
+            ->exists();
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function phoneLookupValues(string $phone): array
+    {
+        $compact = preg_replace('/\s+/', '', $phone) ?? $phone;
+        $digits = preg_replace('/\D+/', '', $compact) ?? '';
+        $values = [$compact, $digits];
+
+        if (str_starts_with($digits, '255') && strlen($digits) === 12) {
+            $values[] = '+'.$digits;
+            $values[] = '0'.substr($digits, 3);
+        }
+
+        if (str_starts_with($digits, '0') && strlen($digits) === 10) {
+            $values[] = '+255'.substr($digits, 1);
+            $values[] = '255'.substr($digits, 1);
+        }
+
+        return array_values(array_unique(array_filter($values, fn (string $value): bool => $value !== '')));
     }
 }

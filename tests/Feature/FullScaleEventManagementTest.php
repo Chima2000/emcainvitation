@@ -14,7 +14,7 @@ use App\RsvpStatus;
 use App\Support\EventStatusTransition;
 use App\TopUpStatus;
 
-test('create wizard shows the five prompt steps and equal panes', function () {
+test('create wizard shows the four prompt steps and live preview pane', function () {
     $host = User::factory()->create();
 
     $this->actingAs($host)
@@ -22,21 +22,28 @@ test('create wizard shows the five prompt steps and equal panes', function () {
         ->assertOk()
         ->assertSee(__('1. Event info'), false)
         ->assertSee(__('2. Template'), false)
-        ->assertSee(__('3. Guests'), false)
-        ->assertSee(__('4. RSVP'), false)
-        ->assertSee(__('5. Preview'), false)
+        ->assertSee(__('3. RSVP'), false)
+        ->assertSee(__('4. Submit'), false)
+        ->assertDontSee(__('3. Guests'), false)
+        ->assertDontSee(__('5. Preview'), false)
         ->assertSee('emca-create-event-layout', false)
+        ->assertSee('emca-create-event-form', false)
+        ->assertSee('emca-create-event-preview-pane', false)
+        ->assertSee(__('Live preview'), false)
+        ->assertSee('data-preview-flip', false)
+        ->assertSee('data-preview-rotor', false)
+        ->assertSee(__('Show back'), false)
         ->assertSee('name="description"', false)
         ->assertSee('name="maps_url"', false)
         ->assertSee('name="rsvp_deadline"', false)
-        ->assertSee('data-draft-guests', false)
+        ->assertDontSee('data-draft-guests', false)
         ->assertSee('enctype="multipart/form-data"', false);
 });
 
-test('creating an event stores schedule rsvp config draft vip guests and starts_at', function () {
+test('creating an event stores schedule rsvp config and redirects to guests', function () {
     $host = User::factory()->create();
 
-    $this->actingAs($host)
+    $response = $this->actingAs($host)
         ->post(route('events.store'), [
             'title' => 'Harusi ya Amina',
             'type' => 'wedding',
@@ -53,18 +60,15 @@ test('creating an event stores schedule rsvp config draft vip guests and starts_
             'max_plus_ones' => 2,
             'max_attendance' => 100,
             'special_instructions' => 'Use gate B',
-            'draft_guests' => [
-                ['name' => 'VIP Guest', 'phone' => '0712000001', 'is_vip' => true],
-                ['name' => 'Regular Guest', 'phone' => '0712000002', 'is_vip' => false],
-            ],
             'enabled_modules' => [
                 'check_in' => '1',
                 'messages' => '1',
             ],
-        ])
-        ->assertRedirect();
+        ]);
 
-    $event = Event::query()->sole();
+    $event = Event::query()->where('title', 'Harusi ya Amina')->sole();
+
+    $response->assertRedirect(route('events.guests.index', ['event' => $event, 'modal' => 'add']));
 
     expect($event->description)->toBe('Family celebration')
         ->and($event->address)->toBe('Njiro Road')
@@ -75,8 +79,26 @@ test('creating an event stores schedule rsvp config draft vip guests and starts_
         ->and($event->max_plus_ones)->toBe(2)
         ->and($event->max_attendance)->toBe(100)
         ->and($event->special_instructions)->toBe('Use gate B')
-        ->and($event->guests()->count())->toBe(2)
-        ->and($event->guests()->where('is_vip', true)->count())->toBe(1);
+        ->and($event->guests()->count())->toBe(0);
+
+    $this->actingAs($host)
+        ->post(route('events.store'), [
+            'title' => 'Seeded Guests Event',
+            'type' => 'wedding',
+            'intent' => 'draft',
+            'host_name' => $host->name,
+            'venue' => 'Arusha',
+            'event_date' => now()->addWeek()->format('Y-m-d\TH:i'),
+            'draft_guests' => [
+                ['name' => 'VIP Guest', 'phone' => '0712000001', 'is_vip' => true],
+                ['name' => 'Regular Guest', 'phone' => '0712000002', 'is_vip' => false],
+            ],
+        ]);
+
+    $seeded = Event::query()->where('title', 'Seeded Guests Event')->sole();
+
+    expect($seeded->guests()->count())->toBe(2)
+        ->and($seeded->guests()->where('is_vip', true)->count())->toBe(1);
 });
 
 test('event status transitions enforce allowed moves', function () {
@@ -150,7 +172,7 @@ test('vip guests can be filtered on the event workspace', function () {
     Guest::factory()->for($event)->create(['name' => 'Normal Person']);
 
     $this->actingAs($host)
-        ->get(route('events.show', ['event' => $event, 'vip' => 1]))
+        ->get(route('events.guests.index', ['event' => $event, 'vip' => 1]))
         ->assertOk()
         ->assertViewHas('guests', fn ($guests): bool => $guests->count() === 1 && $guests->first()->name === 'Vip Person')
         ->assertViewHas('vipOnly', true);
@@ -209,7 +231,8 @@ test('gateway verification rejects unpaid payloads', function () {
     $this->post(route('payments.webhook'), [
         'provider_reference' => 'pi_verify_fail_1',
         'status' => 'failed',
-    ])->assertSessionHasErrors();
+        'signature' => config('emca.payments.webhook_secret'),
+    ])->assertStatus(422);
 
     expect($intent->refresh()->status)->toBe(PaymentIntentStatus::Failed);
 });
@@ -232,12 +255,18 @@ test('event show hides disabled module pills and shows analytics', function () {
         ->get(route('events.show', $event))
         ->assertOk()
         ->assertSee('id="overview"', false)
+        ->assertSee(route('events.analytics', $event), false)
+        ->assertSee(__('Open analytics'))
+        ->assertSee(route('events.settings', $event), false)
+        ->assertSee(route('events.messages.index', $event), false)
+        ->assertDontSee(route('events.pledges.index', $event), false)
+        ->assertDontSee(route('events.door', $event), false);
+
+    $this->actingAs($host)
+        ->get(route('events.analytics', $event))
+        ->assertOk()
         ->assertSee('id="analytics"', false)
-        ->assertSee('id="settings"', false)
-        ->assertSee(__('Export RSVP CSV'))
-        ->assertSee('href="#messages"', false)
-        ->assertDontSee('href="#pledges"', false)
-        ->assertDontSee('href="#check-in"', false);
+        ->assertSee(__('Export RSVP CSV'));
 });
 
 test('verify payment intent action is idempotent when already paid', function () {

@@ -35,9 +35,14 @@ test('a host edits wording and colours on their canva card', function () {
         ->assertOk()
         ->assertSee(__('Edit saved card'))
         ->assertSee(__('Live invitation preview'))
-        ->assertSee(__('Text positions'))
+        ->assertDontSee(__('Text positions'))
+        ->assertSee(__('Reset positions'))
+        ->assertSee(__('Drag text blocks on the preview to move them.'))
         ->assertSee('jp-card--placed', false)
-        ->assertSee('data-host-card-slot-tools', false);
+        ->assertSee('data-host-card-slot-tools', false)
+        ->assertSee('data-host-card-reset-slots', false)
+        ->assertDontSee(__('Top %'))
+        ->assertDontSee('id="host-card-slot-top"', false);
 
     $slots = CardTextSlots::defaults();
     $slots['headline'] = ['top' => 70.0, 'left' => 12.0, 'width' => 76.0, 'align' => 'left'];

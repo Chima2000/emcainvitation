@@ -18,7 +18,7 @@ enum EventStatus: string
     }
 
     /**
-     * Statuses a host may choose. Publishing stays pending until an admin verifies.
+     * Statuses a host may choose. Hosts publish directly (content moderation gates submit).
      *
      * @return list<self>
      */
@@ -27,14 +27,14 @@ enum EventStatus: string
         $options = [
             self::Draft,
             self::PendingPayment,
-            self::PendingReview,
+            self::Published,
             self::Completed,
             self::Cancelled,
             self::Archived,
         ];
 
-        if ($current === self::Published) {
-            array_splice($options, 3, 0, [self::Published]);
+        if ($current === self::PendingReview) {
+            array_splice($options, 2, 0, [self::PendingReview]);
         }
 
         return $options;

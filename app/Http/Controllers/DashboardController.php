@@ -134,9 +134,9 @@ class DashboardController extends Controller
                 ->withCount('guests')
                 ->withSum(['budgetItems as expense_total' => fn ($query) => $query->where('kind', BudgetKind::Expense)], 'amount')
                 ->orderByDesc('id')
-                ->take(2)
+                ->take(12)
                 ->get(),
-            'recentGuests' => Guest::query()->whereIn('event_id', $eventIds)->with('event:id,title')->latest()->limit(6)->get(),
+            'recentGuests' => Guest::query()->whereIn('event_id', $eventIds)->with('event:id,public_id,title')->latest()->limit(15)->get(),
             'eventTypes' => $eventTypes,
             'rsvp' => $rsvp,
             'stats' => [

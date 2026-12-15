@@ -20,38 +20,23 @@
                         <span></span>
                         <span></span>
                     </button>
-                    <div class="app-header-start d-none d-md-flex">
-                        <ul class="navbar-nav gap-4 flex-row">
-                            @if (auth()->user()->isSuperAdmin())
-                                <li class="nav-item">
-                                    <a class="nav-link" href="{{ route('admin.dashboard') }}">{{ __('Overview') }}</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" href="{{ route('admin.users.index') }}">{{ __('Hosts') }}</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" href="{{ route('demos.index') }}">{{ __('Demo requests') }}</a>
-                                </li>
-                            @else
-                                <li class="nav-item">
-                                    <a class="nav-link" href="{{ route('dashboard') }}">{{ __('Overview') }}</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" href="{{ route('events.index') }}">{{ __('Events') }}</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" href="{{ route('template-library.index') }}">{{ __('Templates') }}</a>
-                                </li>
-                            @endif
-                        </ul>
+                    <div class="app-header-start d-none d-md-flex align-items-center gap-3 flex-grow-1 min-w-0 ms-2">
+                        <div class="d-none d-lg-block flex-grow-1 emca-header-search-wrap">
+                            @include('layouts.partials.app-header-search')
+                        </div>
                     </div>
-                    <div class="app-header-end">
-                        <div class="px-lg-3 px-2 ps-0 d-flex align-items-center">
+                    <div class="app-header-end emca-header-end">
+                        {{-- Phone / tablet: search + wallet + account. Locale / theme / clock move up at larger breakpoints. --}}
+                        <div class="d-lg-none px-1 ps-0 d-flex align-items-center emca-header-search-wrap emca-header-search-wrap--compact">
+                            @include('layouts.partials.app-header-search')
+                        </div>
+                        @include('layouts.partials.app-header-clock')
+                        <div class="px-lg-3 px-2 ps-0 d-none d-lg-flex align-items-center">
                             <x-locale-switcher tone="dashboard" />
                         </div>
-                        <div class="px-lg-3 px-2 ps-0 d-flex align-items-center">
+                        <div class="px-lg-3 px-2 ps-0 d-none d-lg-flex align-items-center">
                             <div class="dropdown">
-                                <button class="btn btn-icon btn-action-gray rounded-circle waves-effect waves-light position-relative" id="ld-theme" type="button" data-bs-auto-close="outside" aria-expanded="false" data-bs-toggle="dropdown">
+                                <button class="btn btn-icon btn-action-gray rounded-circle waves-effect waves-light position-relative" id="ld-theme" type="button" data-bs-auto-close="outside" aria-expanded="false" data-bs-toggle="dropdown" aria-label="{{ __('Theme') }}">
                                     <i class="fi fi-rr-brightness scale-1x theme-icon-active"></i>
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end">
@@ -74,27 +59,27 @@
                             </div>
                         </div>
                         @unless (auth()->user()->isSuperAdmin())
-                            <div class="px-lg-2 px-1 d-flex align-items-center" data-emca-sync="wallet-chip">
+                            <div class="px-lg-2 px-1 d-flex align-items-center flex-shrink-0" data-emca-sync="wallet-chip">
                                 @if (auth()->user()->isLead())
-                                    <span class="btn btn-sm btn-outline-light btn-shadow d-inline-flex align-items-center gap-2 emca-wallet-chip" aria-label="{{ __('Wallet balance') }}">
+                                    <span class="btn btn-sm btn-outline-light btn-shadow d-inline-flex align-items-center gap-2 emca-wallet-chip" aria-label="{{ __('Wallet balance') }}: TZS {{ number_format(auth()->user()->wallet_balance) }}">
                                         <i class="fi fi-rr-wallet text-primary"></i>
-                                        <span class="fw-semibold text-dark text-nowrap">TZS {{ number_format(auth()->user()->wallet_balance) }}</span>
+                                        <span class="fw-semibold text-dark text-nowrap emca-wallet-chip__amount">TZS {{ number_format(auth()->user()->wallet_balance) }}</span>
                                     </span>
                                 @else
-                                    <a href="{{ route('wallet.index') }}" class="btn btn-sm btn-outline-light btn-shadow d-inline-flex align-items-center gap-2 emca-wallet-chip" aria-label="{{ __('Wallet balance') }}">
+                                    <a href="{{ route('wallet.index') }}" class="btn btn-sm btn-outline-light btn-shadow d-inline-flex align-items-center gap-2 emca-wallet-chip" aria-label="{{ __('Wallet balance') }}: TZS {{ number_format(auth()->user()->wallet_balance) }}">
                                         <i class="fi fi-rr-wallet text-primary"></i>
-                                        <span class="fw-semibold text-dark text-nowrap">TZS {{ number_format(auth()->user()->wallet_balance) }}</span>
+                                        <span class="fw-semibold text-dark text-nowrap emca-wallet-chip__amount">TZS {{ number_format(auth()->user()->wallet_balance) }}</span>
                                     </a>
                                 @endif
                             </div>
                         @endunless
-                        <div class="vr my-3"></div>
+                        <div class="vr my-3 d-none d-lg-flex"></div>
                         @hasSection('sidebar-panel')
-                            <button type="button" class="btn btn-primary ms-2 btn-icon btn-sm sidebar-panel-toggler" aria-label="{{ __('Details') }}">
+                            <button type="button" class="btn btn-primary ms-1 ms-lg-2 btn-icon btn-sm sidebar-panel-toggler flex-shrink-0" aria-label="{{ __('Details') }}">
                                 <i class="fi fi-rr-bars-sort"></i>
                             </button>
                         @endif
-                        <div class="dropdown text-end ms-sm-3 ms-2 ms-lg-4">
+                        <div class="dropdown text-end ms-1 ms-sm-2 ms-lg-4 flex-shrink-0">
                             <a href="#" class="d-flex align-items-center py-2" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
                                 <div class="text-end me-2 d-none d-lg-inline-block">
                                     <div class="fw-bold text-dark">{{ auth()->user()->name }}</div>
@@ -119,12 +104,8 @@
                                 <li>
                                     <div class="dropdown-divider my-1"></div>
                                 </li>
+                                @include('layouts.partials.app-header-account-extras')
                                 @if (auth()->user()->isSuperAdmin())
-                                    <li>
-                                        <a class="dropdown-item d-flex align-items-center gap-2" href="{{ route('admin.dashboard') }}">
-                                            <i class="fi fi-rr-apps scale-1x"></i> {{ __('Overview') }}
-                                        </a>
-                                    </li>
                                     <li>
                                         <button class="dropdown-item d-flex align-items-center gap-2" type="button" data-bs-toggle="modal" data-bs-target="#onboardHostModal">
                                             <i class="fi fi-rr-user-add scale-1x"></i> {{ __('Onboard a host') }}
@@ -151,9 +132,7 @@
                                     <div class="dropdown-divider my-1"></div>
                                 </li>
                                 <li>
-                                    <button class="dropdown-item d-flex align-items-center gap-2 text-danger" type="button" data-bs-toggle="modal" data-bs-target="#logoutConfirmationModal">
-                                        <i class="fi fi-sr-exit scale-1x"></i> {{ __('Sign out') }}
-                                    </button>
+                                    @include('layouts.partials.sign-out-form')
                                 </li>
                             </ul>
                         </div>
@@ -203,7 +182,7 @@
                             @endif
                         </div>
                         @hasSection('actions')
-                            <div class="d-flex flex-wrap gap-2">
+                            <div class="d-flex flex-wrap gap-2 ms-auto justify-content-end">
                                 @yield('actions')
                             </div>
                         @endif
@@ -220,7 +199,9 @@
             </footer>
         </div>
         <div data-emca-region="modals">
-            @include('layouts.partials.logout-modal')
+            @if (auth()->user()?->mustChangePassword())
+                @include('auth.partials.choose-password-modal')
+            @endif
             @if (auth()->check() && ! auth()->user()->isSuperAdmin())
                 @include('events.partials.create-modal')
             @else
@@ -230,6 +211,7 @@
         </div>
         @include('layouts.partials.admin-scripts')
         <script src="{{ asset('admin/assets/js/emca-admin.js') }}?v={{ filemtime(public_path('admin/assets/js/emca-admin.js')) }}"></script>
+        <script src="{{ asset('admin/assets/js/emca-header.js') }}?v={{ filemtime(public_path('admin/assets/js/emca-header.js')) }}"></script>
         <script src="{{ asset('admin/assets/js/emca-back-to-top.js') }}?v={{ filemtime(public_path('admin/assets/js/emca-back-to-top.js')) }}"></script>
         @include('layouts.partials.ajax-script')
         <div data-emca-region="scripts">

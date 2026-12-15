@@ -8,6 +8,10 @@
         @include('layouts.partials.admin-head')
         <link rel="stylesheet" href="{{ asset('admin/assets/css/emca-ajax.css') }}?v={{ filemtime(public_path('admin/assets/css/emca-ajax.css')) }}">
         <style>
+            html {
+                font-size: 93.75%;
+            }
+
             html,
             body {
                 height: 100%;
@@ -210,6 +214,12 @@
                 background: #fff;
                 color: #1c2434;
                 box-shadow: none;
+            }
+
+            .jumuika-auth-card .form-control::placeholder,
+            .jumuika-auth-card .form-control::-webkit-input-placeholder {
+                color: #8a8d93;
+                opacity: 1;
             }
 
             .jumuika-auth-card .form-control:focus {
@@ -840,13 +850,16 @@
                     <p class="jumuika-auth-mark">{{ __('Invite better. Manage better. Spend less.') }}</p>
                     <h1>@yield('heading')</h1>
                     <p class="jumuika-auth-lead">@yield('subheading')</p>
-                    @if (session('status'))
-                        <div class="alert alert-success py-2 small" role="status" data-emca-dismiss>{{ session('status') }}</div>
-                    @endif
                     @yield('content')
                 @endif
             </main>
         </div>
+        @if (session('status'))
+            <div class="d-none" data-emca-swal data-emca-swal-icon="success" data-emca-swal-title="{{ __('Successful') }}">{{ session('status') }}</div>
+        @endif
+        @if ($errors->any())
+            <div class="d-none" data-emca-swal data-emca-swal-icon="error" data-emca-swal-title="{{ __('Denied') }}">{{ $errors->first() }}</div>
+        @endif
         @include('layouts.partials.admin-scripts')
         @include('layouts.partials.ajax-script')
         <div data-emca-region="scripts">

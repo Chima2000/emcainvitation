@@ -152,16 +152,16 @@ class DashboardController extends Controller
                 ->latest()
                 ->limit(4)
                 ->get(['id', 'name']),
-            'events' => Event::query()->with(['user:id,name', 'package:id,name'])->withCount('guests')->latest()->limit(6)->get(),
+            'events' => Event::query()->with(['user:id,public_id,name', 'package:id,name'])->withCount('guests')->latest()->limit(12)->get(),
             'upcomingEvents' => Event::query()
-                ->with('user:id,name')
+                ->with('user:id,public_id,name')
                 ->where('event_date', '>=', now()->startOfDay())
                 ->orderBy('event_date')
                 ->limit(5)
                 ->get(),
             'demos' => DemoRequest::query()->latest()->limit(5)->get(),
-            'pendingTopUps' => (clone $pendingTopUps)->with('user:id,name,phone')->oldest()->limit(5)->get(),
-            'recentTransactions' => WalletTransaction::query()->with('user:id,name')->latest()->limit(6)->get(),
+            'pendingTopUps' => (clone $pendingTopUps)->with('user:id,public_id,name,phone')->oldest()->limit(5)->get(),
+            'recentTransactions' => WalletTransaction::query()->with('user:id,public_id,name')->latest()->limit(6)->get(),
             'topPackages' => Package::query()
                 ->withCount('events')
                 ->orderByDesc('events_count')

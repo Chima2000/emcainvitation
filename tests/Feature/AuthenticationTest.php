@@ -72,7 +72,7 @@ test('the registration page shows the photo wall behind the card', function () {
         ->assertSee(route('login'), false);
 });
 
-test('a guest registers an account and must complete location details before using the dashboard', function () {
+test('a guest registers an account and adds her location later', function () {
     $response = $this->post(route('register'), [
         'first_name' => 'Amina',
         'last_name' => 'Mwangi',
@@ -85,20 +85,9 @@ test('a guest registers an account and must complete location details before usi
         'name' => '<script>alert(1)</script>',
     ]);
 
-    $response->assertRedirect(route('register.profile'));
+    $response->assertRedirect(route('register.subscription'));
     expect(User::query()->count())->toBe(0);
     $this->assertGuest();
-
-    $this->put(route('register.profile.update'), [
-        'country' => 'Tanzania',
-        'region' => 'Arusha',
-        'district' => 'Meru District',
-        'ward' => 'Akheri',
-        'street' => 'Nkoaranga Road',
-        'address_line' => 'Near the market',
-    ])->assertRedirect(route('register.subscription'));
-
-    expect(User::query()->count())->toBe(0);
 
     $this->post(route('register.subscription.payment'), [
         'period' => SubscriptionPeriod::Month->value,
@@ -115,12 +104,9 @@ test('a guest registers an account and must complete location details before usi
         ->and($user->name)->toBe('Amina Mwangi')
         ->and($user->phone)->toBe('+255692586046')
         ->and($user->role)->toBe(UserRole::Host)
-        ->and($user->country)->toBe('Tanzania')
-        ->and($user->region)->toBe('Arusha')
-        ->and($user->district)->toBe('Meru District')
-        ->and($user->ward)->toBe('Akheri')
-        ->and($user->street)->toBe('Nkoaranga Road')
-        ->and($user->hasCompletedProfile())->toBeTrue()
+        ->and($user->country)->toBeNull()
+        ->and($user->hasCompletedProfile())->toBeFalse()
+        ->and($user->mustChangePassword())->toBeFalse()
         ->and(Hash::check('Secret@12', $user->password))->toBeTrue();
 
     $this->assertAuthenticatedAs($user);
@@ -131,6 +117,9 @@ test('a guest registers an account and must complete location details before usi
     $this->get(route('subscription.index'))
         ->assertOk()
         ->assertSee('Amina Mwangi', false)
+        ->assertSee('data-emca-swal-icon="success"', false)
+        ->assertDontSee(__('Finish your profile. You can update your location whenever you are ready.'), false)
+        ->assertDontSee(__('Update profile'), false)
         ->assertDontSee('<script>alert(1)</script>', false);
 });
 
@@ -181,7 +170,7 @@ test('registration normalizes a valid local phone number to +255', function () {
             'password_confirmation' => 'Secret@12',
             'terms' => '1',
         ])
-        ->assertRedirect(route('register.profile'));
+        ->assertRedirect(route('register.subscription'));
 
     expect(session('pending_registration.phone'))->toBe('+255712345678')
         ->and(User::query()->count())->toBe(0);
@@ -256,7 +245,6 @@ test('a host sees the admin panel shell', function () {
         ->assertDontSee('#guests', false)
         ->assertDontSee('#vendors', false)
         ->assertSee(route('template-library.index'), false)
-        ->assertDontSee(__('Home'), false)
         ->assertDontSee(__('Features'), false)
         ->assertDontSee(__('Pricing'), false);
 
@@ -265,20 +253,24 @@ test('a host sees the admin panel shell', function () {
         ->assertOk()
         ->assertSee('app-page-title', false)
         ->assertSee('Harusi ya Amina')
-        ->assertSee('href="#guests"', false)
-        ->assertSee('href="#check-in"', false)
-        ->assertSee('href="#messages"', false)
-        ->assertSee('href="#pledges"', false)
-        ->assertSee('href="#budget"', false)
-        ->assertSee('href="#tasks"', false)
-        ->assertSee('href="#vendors"', false)
-        ->assertSee(route('events.show', $event).'#guests', false)
-        ->assertSee(route('events.show', $event).'#committees', false)
-        ->assertSee(route('events.show', $event).'#vendors', false)
+        ->assertSee(route('events.guests.index', $event), false)
+        ->assertSee(route('events.door', $event), false)
+        ->assertSee(route('events.messages.index', $event), false)
+        ->assertSee(route('events.settings', $event), false)
+        ->assertSee(route('events.pledges.index', $event), false)
+        ->assertSee(route('events.budget.index', $event), false)
+        ->assertSee(route('events.tasks.index', $event), false)
+        ->assertSee(route('events.vendors.index', $event), false)
+        ->assertSee(route('events.analytics', $event), false)
+        ->assertSee(route('events.committees.index', $event), false)
+        ->assertSee(route('events.billing', $event), false)
+        ->assertDontSee('href="#pledges"', false)
+        ->assertDontSee('href="#vendors"', false)
         ->assertSeeInOrder([
             'data-emca-event-link="design"',
             'data-emca-event-link="check-in"',
             'data-emca-event-link="guests"',
+            'data-emca-event-link="analytics"',
             'data-emca-event-link="committees"',
             'data-emca-event-link="billing"',
             'data-emca-event-link="messages"',

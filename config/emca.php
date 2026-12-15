@@ -35,12 +35,26 @@ return [
         'webhook_secret' => env('EMCA_PAYMENT_WEBHOOK_SECRET', 'emca-local-payment-secret'),
     ],
 
+    /*
+    | Emca platform wallet/package pay-to details (manual provider).
+    | Guest contributions use per-event contribution_pay_accounts instead.
+    | Live aggregator (Selcom / AzamPay / ClickPesa / …) plugs into PaymentGateway later.
+    */
     'payment_accounts' => [
         'mpesa' => env('EMCA_PAY_MPESA', 'Lipa Namba 5123 4567 (EmCa Technologies)'),
         'airtel_money' => env('EMCA_PAY_AIRTEL', 'Lipa Namba 1234 5678 (EmCa Technologies)'),
         'mixx_by_yas' => env('EMCA_PAY_MIXX', 'Lipa Namba 9876 5432 (EmCa Technologies)'),
         'halopesa' => env('EMCA_PAY_HALOPESA', ''),
         'bank' => env('EMCA_PAY_BANK', 'CRDB Bank, A/C 0150 0000 0000 (EmCa Technologies)'),
+    ],
+
+    'contribution_channels' => [
+        'mpesa',
+        'airtel_money',
+        'mixx_by_yas',
+        'halopesa',
+        'crdb',
+        'nmb',
     ],
 
     'locales' => [

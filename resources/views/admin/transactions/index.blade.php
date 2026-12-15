@@ -10,33 +10,33 @@
 
 @section('content')
     <div class="row">
-        <div class="col-md-4">
-            <div class="card emca-hero-card">
+        <div class="col-6 col-md-4">
+            <div class="card emca-hero-card h-100">
                 <div class="card-body">
                     <span class="emca-card-label">{{ __('All-time revenue') }}</span>
-                    <strong class="d-block fs-3 fw-bold">TZS {{ number_format($totals['revenue']) }}</strong>
+                    <strong class="d-block fs-3 fw-bold text-truncate">TZS {{ number_format($totals['revenue']) }}</strong>
                     <small class="emca-card-note">{{ __('Packages, messages and subscriptions') }}</small>
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card emca-kpi">
+        <div class="col-6 col-md-4">
+            <div class="card emca-kpi h-100">
                 <div class="card-body d-flex align-items-center gap-3">
                     <span class="emca-kpi-icon is-soft"><i class="fi fi-rr-arrow-down-left"></i></span>
-                    <div>
+                    <div class="min-w-0">
                         <span class="d-block text-body text-sm">{{ __('Money in (this view)') }}</span>
-                        <strong class="d-block fs-5 emca-money-in">TZS {{ number_format($totals['in']) }}</strong>
+                        <strong class="d-block fs-5 emca-money-in text-truncate">TZS {{ number_format($totals['in']) }}</strong>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card emca-kpi">
+        <div class="col-6 col-md-4">
+            <div class="card emca-kpi h-100">
                 <div class="card-body d-flex align-items-center gap-3">
                     <span class="emca-kpi-icon is-dark"><i class="fi fi-rr-arrow-up-right"></i></span>
-                    <div>
+                    <div class="min-w-0">
                         <span class="d-block text-body text-sm">{{ __('Money out (this view)') }}</span>
-                        <strong class="d-block fs-5 emca-money-out">TZS {{ number_format($totals['out']) }}</strong>
+                        <strong class="d-block fs-5 emca-money-out text-truncate">TZS {{ number_format($totals['out']) }}</strong>
                     </div>
                 </div>
             </div>

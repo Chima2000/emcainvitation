@@ -16,7 +16,7 @@ beforeEach(function () {
         'services.canva.redirect_uri' => 'http://127.0.0.1:3001/auth/canva/callback',
         'services.canva.return_navigation' => false,
         'app.url' => 'https://emcainvitation.test',
-        'services.canva.scopes' => 'design:content:write design:content:read design:meta:read',
+        'services.canva.scopes' => 'design:content:write design:content:read design:meta:read asset:write',
         'services.canva.design_width' => 1080,
         'services.canva.design_height' => 1520,
     ]);
@@ -82,6 +82,92 @@ test('a host connects canva and opens the event editor', function () {
     expect($response->headers->get('Location'))->toStartWith('https://www.canva.com/api/design/token/edit');
 });
 
+test('opening canva without a design id uploads the event artwork into a new design', function () {
+    Storage::disk('public')->put('card-backgrounds/events/seed.png', 'png-bytes');
+
+    Http::fake([
+        'https://api.canva.com/rest/v1/asset-uploads' => Http::response([
+            'job' => [
+                'id' => 'upload-1',
+                'status' => 'success',
+                'asset' => ['id' => 'ASSET1', 'type' => 'image', 'name' => 'seed.png'],
+            ],
+        ]),
+        'https://api.canva.com/rest/v1/designs' => Http::response([
+            'design' => [
+                'id' => 'DAFSEED',
+                'title' => 'Seeded party',
+                'urls' => [
+                    'edit_url' => 'https://www.canva.com/api/design/seeded/edit',
+                    'view_url' => 'https://www.canva.com/api/design/seeded/view',
+                ],
+            ],
+        ]),
+    ]);
+
+    $host = User::factory()->create([
+        'canva_access_token' => 'access-1',
+        'canva_refresh_token' => 'refresh-1',
+        'canva_token_expires_at' => now()->addHour(),
+    ]);
+    $event = Event::factory()->for($host)->create([
+        'title' => 'Seeded party',
+        'card_design' => ['background_path' => 'card-backgrounds/events/seed.png'],
+    ]);
+
+    $this->actingAs($host)
+        ->get(route('canva.event', $event))
+        ->assertRedirect();
+
+    Http::assertSent(fn ($request) => $request->url() === 'https://api.canva.com/rest/v1/asset-uploads');
+    Http::assertSent(function ($request) {
+        if ($request->url() !== 'https://api.canva.com/rest/v1/designs') {
+            return false;
+        }
+
+        $body = $request->data();
+
+        return ($body['asset_id'] ?? null) === 'ASSET1';
+    });
+
+    expect($event->fresh()->card_design['canva_design_id'] ?? null)->toBe('DAFSEED');
+});
+
+test('opening canva with an existing design id skips the asset upload', function () {
+    Http::fake([
+        'https://api.canva.com/rest/v1/designs/DAFOLD' => Http::response([
+            'design' => [
+                'id' => 'DAFOLD',
+                'urls' => [
+                    'edit_url' => 'https://www.canva.com/api/design/old/edit',
+                    'view_url' => 'https://www.canva.com/api/design/old/view',
+                ],
+            ],
+        ]),
+    ]);
+
+    $host = User::factory()->create([
+        'canva_access_token' => 'access-1',
+        'canva_refresh_token' => 'refresh-1',
+        'canva_token_expires_at' => now()->addHour(),
+    ]);
+    $event = Event::factory()->for($host)->create([
+        'card_design' => [
+            'canva_design_id' => 'DAFOLD',
+            'background_path' => 'card-backgrounds/events/ignored.png',
+        ],
+    ]);
+
+    Storage::disk('public')->put('card-backgrounds/events/ignored.png', 'png-bytes');
+
+    $this->actingAs($host)
+        ->get(route('canva.event', $event))
+        ->assertRedirect();
+
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'asset-uploads'));
+    Http::assertSent(fn ($request) => $request->url() === 'https://api.canva.com/rest/v1/designs/DAFOLD');
+});
+
 test('returning from canva saves the artwork on the event', function () {
     Http::fake([
         'https://api.canva.com/rest/v1/exports' => Http::response([
@@ -119,8 +205,10 @@ test('returning from canva saves the artwork on the event', function () {
         'design_id' => 'DAF123',
     ], now()->addHour());
 
+    $next = route('events.design.edit', $event, absolute: false);
+
     $this->get(route('canva.callback', ['correlation_jwt' => 'return-jwt']))
-        ->assertRedirect('https://emcainvitation.test'.route('events.design.edit', $event, absolute: false))
+        ->assertRedirect('https://emcainvitation.test'.route('canva.returned', ['next' => $next], absolute: false))
         ->assertSessionHas('status');
 
     $event->refresh();
@@ -129,6 +217,12 @@ test('returning from canva saves the artwork on the event', function () {
         ->and($event->card_design['background_path'] ?? null)->not->toBeNull();
 
     Storage::disk('public')->assertExists($event->card_design['background_path']);
+
+    $this->actingAs($host)
+        ->get(route('canva.returned', ['next' => $next]))
+        ->assertOk()
+        ->assertSee(__('Continue in Emca'))
+        ->assertSee($next, false);
 });
 
 test('the event design page offers an active open canva link', function () {
@@ -139,10 +233,12 @@ test('the event design page offers an active open canva link', function () {
         ->get(route('events.design.edit', $event))
         ->assertOk()
         ->assertSee(route('canva.event', $event), false)
+        ->assertSee('data-emca-canva-open', false)
+        ->assertDontSee('target="_blank" rel="noopener">'.__('Edit card in Canva'), false)
         ->assertSee(__('Edit card in Canva'))
-        ->assertSee(route('template-library.index', ['event' => $event->id]), false)
+        ->assertSee(route('template-library.index', ['event' => $event]), false)
         ->assertSee(__('Browse all cards'))
-        ->assertSee(route('template-library.index', ['event' => $event->id, 'mine' => 1]))
+        ->assertSee(route('template-library.index', ['event' => $event, 'mine' => 1]))
         ->assertSee(__('Pick from my templates'))
         ->assertDontSee(__('Plain card'))
         ->assertDontSee(__('No template'))
@@ -156,6 +252,7 @@ test('the host library canva card opens the canva route', function () {
         ->get(route('template-library.index'))
         ->assertOk()
         ->assertSee(route('canva.library'), false)
+        ->assertSee('data-emca-canva-open', false)
         ->assertDontSee('disabled>'.__('Open Canva'), false);
 });
 
@@ -244,5 +341,5 @@ test('the canva client builds a pkce authorization url', function () {
         ->and($url)->toContain('https://www.canva.com/api/oauth/authorize')
         ->and($url)->toContain('client_id=canva-client')
         ->and($url)->toContain('code_challenge_method=S256')
-        ->and($url)->toContain(rawurlencode('design:content:write design:content:read design:meta:read'));
+        ->and($url)->toContain(rawurlencode('design:content:write design:content:read design:meta:read asset:write'));
 });

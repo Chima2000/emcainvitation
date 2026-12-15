@@ -36,7 +36,13 @@
             @else
                 <div class="d-grid gap-2 mt-auto">
                     @if ($forEvent ?? null)
-                        <form method="POST" action="{{ route('events.design.use-template', $forEvent) }}">
+                        <form
+                            method="POST"
+                            action="{{ route('events.design.use-template', $forEvent) }}"
+                            @if ($forEvent->hasCustomCardDesign())
+                                data-emca-confirm="{{ __('Replace the card on this invitation? Custom colours, layout, and text positions will be cleared.') }}"
+                            @endif
+                        >
                             @csrf
                             <input type="hidden" name="invitation_template_id" value="{{ $template->id }}">
                             <button type="submit" class="btn btn-primary w-100">{{ __('Use on this invitation') }}</button>

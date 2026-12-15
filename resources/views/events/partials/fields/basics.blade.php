@@ -96,6 +96,16 @@
         />
     </x-field>
 </div>
+<x-toggle
+    :name="'show_hosted_by'"
+    :id="$inputId('show_hosted_by')"
+    :bag="$errorBag"
+    :label="__('Credit the host on the card (Hosted by)')"
+    :description="__('Prints the host name, host and partner, or company name near the bottom of the card.')"
+    :checked="$showHostedBy"
+    data-preview-input="show_hosted_by"
+    data-draft-field
+/>
 <div class="row">
     <div class="col-md-6">
         <x-field name="event_date" :for="$inputId('event_date')" :bag="$errorBag" label="{{ __('Starts') }}">
@@ -128,6 +138,21 @@
         </x-field>
     </div>
 </div>
+<x-field name="timezone" :for="$inputId('timezone')" :bag="$errorBag" label="{{ __('Timezone') }}">
+    <select
+        id="{{ $inputId('timezone') }}"
+        name="timezone"
+        class="{{ $control }}{{ $invalid('timezone') }}"
+        data-draft-field
+    >
+        @foreach ($timezoneOptions as $tz => $label)
+            <option value="{{ $tz }}" @selected($timezoneValue === $tz)>{{ $label }}</option>
+        @endforeach
+        @if (! array_key_exists((string) $timezoneValue, $timezoneOptions) && filled($timezoneValue))
+            <option value="{{ $timezoneValue }}" selected>{{ $timezoneValue }}</option>
+        @endif
+    </select>
+</x-field>
 <div class="row">
     <div class="col-md-6">
         <x-field name="venue" :for="$inputId('venue')" :bag="$errorBag" label="{{ __('Venue') }}">
@@ -159,7 +184,7 @@
         </x-field>
     </div>
 </div>
-<x-field name="maps_url" :for="$inputId('maps_url')" :bag="$errorBag" label="{{ __('Maps link') }}">
+<x-field name="maps_url" :for="$inputId('maps_url')" :bag="$errorBag" label="{{ __('Maps link (optional)') }}">
     <x-input
         name="maps_url"
         :id="$inputId('maps_url')"
@@ -171,32 +196,6 @@
         autocomplete="off"
     />
 </x-field>
-<div class="row">
-    <div class="col-md-6">
-        <x-field name="latitude" :for="$inputId('latitude')" :bag="$errorBag" label="{{ __('Latitude (optional)') }}">
-            <x-input
-                name="latitude"
-                :id="$inputId('latitude')"
-                :bag="$errorBag"
-                value="{{ $previous('latitude', $current->latitude ?? '') }}"
-                data-draft-field
-                autocomplete="off"
-            />
-        </x-field>
-    </div>
-    <div class="col-md-6">
-        <x-field name="longitude" :for="$inputId('longitude')" :bag="$errorBag" label="{{ __('Longitude (optional)') }}">
-            <x-input
-                name="longitude"
-                :id="$inputId('longitude')"
-                :bag="$errorBag"
-                value="{{ $previous('longitude', $current->longitude ?? '') }}"
-                data-draft-field
-                autocomplete="off"
-            />
-        </x-field>
-    </div>
-</div>
 <x-field name="cover" :for="$inputId('cover')" :bag="$errorBag" label="{{ __('Cover image (optional)') }}">
     <input
         type="file"

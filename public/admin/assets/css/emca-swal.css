@@ -1,0 +1,274 @@
+/*
+ * SweetAlert2 in the Emca colours.
+ * Host, admin and door pages read the admin theme tokens (so the dark theme works);
+ * public pages read the brand colours. Nothing here is global: every rule sits under .emca-swal.
+ */
+.swal2-popup.emca-swal {
+    --emca-swal-accent: var(--theme-color1, #940000);
+    --emca-swal-success: #1b7f3a;
+    --emca-swal-error: #c62828;
+    --emca-swal-warning: #a15c00;
+    --emca-swal-info: #3d5a80;
+    --emca-swal-ink: #121315;
+    --emca-swal-muted: #55585e;
+    --emca-swal-bg: #ffffff;
+    --emca-swal-line: rgba(18, 19, 21, 0.16);
+}
+
+html[data-admin-theme="emca"] .swal2-popup.emca-swal {
+    --emca-swal-accent: var(--bs-primary);
+    --emca-swal-ink: var(--bs-body-color);
+    --emca-swal-muted: var(--bs-secondary-color);
+    --emca-swal-bg: var(--bs-body-bg);
+    --emca-swal-line: var(--bs-border-color);
+}
+
+.swal2-container.emca-swal-container {
+    --swal2-backdrop: rgba(18, 19, 21, 0.55);
+}
+
+.swal2-popup.emca-swal {
+    --swal2-width: 28em;
+    --swal2-padding: 0.5rem 0 1.5rem;
+    --swal2-border-radius: 1rem;
+    --swal2-background: var(--emca-swal-bg);
+    --swal2-color: var(--emca-swal-ink);
+    --swal2-outline: 0 0 0 3px color-mix(in srgb, var(--emca-swal-accent) 35%, transparent);
+    box-shadow: 0 24px 60px rgba(18, 19, 21, 0.28);
+}
+
+.swal2-popup.emca-swal .swal2-title {
+    color: var(--emca-swal-ink);
+    font-size: 1.3rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.swal2-popup.emca-swal .swal2-html-container {
+    color: var(--emca-swal-muted);
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+/* Buttons: Bootstrap buttons + Flaticon icons. */
+.swal2-popup.emca-swal .emca-swal__actions {
+    gap: 0.6rem;
+}
+
+.swal2-popup.emca-swal .emca-swal__actions .btn {
+    --bs-btn-padding-x: 1.25rem;
+    --bs-btn-padding-y: 0.55rem;
+    --bs-btn-font-weight: 600;
+    --bs-btn-border-radius: 0.6rem;
+    --bs-btn-focus-shadow-rgb: 148, 0, 0;
+    min-width: 7rem;
+    margin: 0;
+}
+
+.swal2-popup.emca-swal .emca-swal__actions .btn-primary {
+    --bs-btn-color: #ffffff;
+    --bs-btn-bg: var(--emca-swal-accent);
+    --bs-btn-border-color: var(--emca-swal-accent);
+    --bs-btn-hover-color: #ffffff;
+    --bs-btn-hover-bg: color-mix(in srgb, var(--emca-swal-accent) 82%, #000);
+    --bs-btn-hover-border-color: color-mix(in srgb, var(--emca-swal-accent) 82%, #000);
+    --bs-btn-active-color: #ffffff;
+    --bs-btn-active-bg: color-mix(in srgb, var(--emca-swal-accent) 70%, #000);
+    --bs-btn-active-border-color: color-mix(in srgb, var(--emca-swal-accent) 70%, #000);
+}
+
+.swal2-popup.emca-swal .emca-swal__actions .btn-light {
+    --bs-btn-color: var(--emca-swal-ink);
+    --bs-btn-bg: var(--emca-swal-bg);
+    --bs-btn-border-color: var(--emca-swal-line);
+    --bs-btn-hover-color: var(--emca-swal-ink);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--emca-swal-ink) 8%, var(--emca-swal-bg));
+    --bs-btn-hover-border-color: var(--emca-swal-line);
+    --bs-btn-active-color: var(--emca-swal-ink);
+    --bs-btn-active-bg: color-mix(in srgb, var(--emca-swal-ink) 14%, var(--emca-swal-bg));
+    --bs-btn-active-border-color: var(--emca-swal-line);
+}
+
+.swal2-popup.emca-swal .emca-swal__actions .btn-outline-primary {
+    --bs-btn-color: var(--emca-swal-accent);
+    --bs-btn-border-color: var(--emca-swal-accent);
+    --bs-btn-hover-color: #ffffff;
+    --bs-btn-hover-bg: var(--emca-swal-accent);
+    --bs-btn-hover-border-color: var(--emca-swal-accent);
+    --bs-btn-active-color: #ffffff;
+    --bs-btn-active-bg: var(--emca-swal-accent);
+    --bs-btn-active-border-color: var(--emca-swal-accent);
+}
+
+/* Confirm / dialog icons by type. */
+.swal2-popup.emca-swal .swal2-icon.swal2-warning,
+.swal2-popup.emca-swal .swal2-icon.swal2-question {
+    border-color: var(--emca-swal-warning);
+    color: var(--emca-swal-warning);
+}
+
+.swal2-popup.emca-swal .swal2-icon.swal2-info {
+    border-color: var(--emca-swal-info);
+    color: var(--emca-swal-info);
+}
+
+.swal2-popup.emca-swal .swal2-icon.swal2-error {
+    border-color: var(--emca-swal-error);
+    color: var(--emca-swal-error);
+}
+
+.swal2-popup.emca-swal .swal2-icon.swal2-error [class^="swal2-x-mark-line"] {
+    background-color: var(--emca-swal-error);
+}
+
+.swal2-popup.emca-swal .swal2-icon.swal2-success {
+    border-color: var(--emca-swal-success);
+    color: var(--emca-swal-success);
+}
+
+.swal2-popup.emca-swal .swal2-icon.swal2-success .swal2-success-ring {
+    border-color: color-mix(in srgb, var(--emca-swal-success) 35%, transparent);
+}
+
+.swal2-popup.emca-swal .swal2-icon.swal2-success [class^="swal2-success-line"] {
+    background-color: var(--emca-swal-success);
+}
+
+.swal2-popup.emca-swal .swal2-icon.swal2-success [class^="swal2-success-circular-line"],
+.swal2-popup.emca-swal .swal2-icon.swal2-success .swal2-success-fix {
+    background-color: var(--emca-swal-bg);
+}
+
+/* Bottom-left toasts: raised a little, pop in, pause timer on hover (JS). */
+.swal2-container.emca-swal-container--toast {
+    --swal2-backdrop: transparent;
+    padding: 0 0 1.75rem 1.25rem !important;
+    align-items: flex-end !important;
+    justify-content: flex-start !important;
+}
+
+.swal2-container.emca-swal-container--toast.swal2-bottom-start {
+    inset: auto auto 0 0 !important;
+}
+
+.swal2-popup.emca-swal.emca-swal--toast {
+    --swal2-width: 22em;
+    --swal2-padding: 0.9rem 1rem;
+    border: 1px solid var(--emca-swal-line);
+    box-shadow: 0 12px 32px rgba(18, 19, 21, 0.18);
+    transform-origin: bottom left;
+}
+
+.swal2-popup.emca-swal.emca-swal--toast .swal2-title {
+    font-size: 1rem;
+    margin: 0;
+}
+
+.swal2-popup.emca-swal.emca-swal--toast .swal2-html-container {
+    font-size: 0.9rem;
+    margin: 0.15rem 0 0;
+}
+
+/* Successful = green chrome + icon. Denied / error = clear red (not brand maroon). */
+.swal2-popup.emca-swal.emca-swal--toast-success {
+    border-color: color-mix(in srgb, var(--emca-swal-success) 55%, var(--emca-swal-line));
+    background: color-mix(in srgb, var(--emca-swal-success) 12%, var(--emca-swal-bg));
+}
+
+.swal2-popup.emca-swal.emca-swal--toast-success .swal2-title {
+    color: var(--emca-swal-success);
+}
+
+.swal2-popup.emca-swal.emca-swal--toast-success .swal2-timer-progress-bar {
+    background: var(--emca-swal-success);
+}
+
+.swal2-popup.emca-swal.emca-swal--toast-success .swal2-icon.swal2-success {
+    border-color: var(--emca-swal-success);
+    color: var(--emca-swal-success);
+}
+
+.swal2-popup.emca-swal.emca-swal--toast-success .swal2-icon.swal2-success .swal2-success-ring {
+    border-color: color-mix(in srgb, var(--emca-swal-success) 40%, transparent);
+}
+
+.swal2-popup.emca-swal.emca-swal--toast-success .swal2-icon.swal2-success [class^="swal2-success-line"] {
+    background-color: var(--emca-swal-success);
+}
+
+.swal2-popup.emca-swal.emca-swal--toast-error {
+    border-color: color-mix(in srgb, var(--emca-swal-error) 55%, var(--emca-swal-line));
+    background: color-mix(in srgb, var(--emca-swal-error) 12%, var(--emca-swal-bg));
+}
+
+.swal2-popup.emca-swal.emca-swal--toast-error .swal2-title {
+    color: var(--emca-swal-error);
+}
+
+.swal2-popup.emca-swal.emca-swal--toast-error .swal2-timer-progress-bar {
+    background: var(--emca-swal-error);
+}
+
+.swal2-popup.emca-swal.emca-swal--toast-error .swal2-icon.swal2-error {
+    border-color: var(--emca-swal-error);
+    color: var(--emca-swal-error);
+}
+
+.swal2-popup.emca-swal.emca-swal--toast-error .swal2-icon.swal2-error [class^="swal2-x-mark-line"] {
+    background-color: var(--emca-swal-error);
+}
+
+.swal2-popup.emca-swal.emca-swal--toast-warning {
+    border-color: color-mix(in srgb, var(--emca-swal-warning) 45%, var(--emca-swal-line));
+    background: color-mix(in srgb, var(--emca-swal-warning) 8%, var(--emca-swal-bg));
+}
+
+.swal2-popup.emca-swal.emca-swal--toast-warning .swal2-timer-progress-bar {
+    background: var(--emca-swal-warning);
+}
+
+.swal2-popup.emca-swal.emca-swal--toast-info {
+    border-color: color-mix(in srgb, var(--emca-swal-info) 45%, var(--emca-swal-line));
+    background: color-mix(in srgb, var(--emca-swal-info) 8%, var(--emca-swal-bg));
+}
+
+.swal2-popup.emca-swal.emca-swal--toast-info .swal2-timer-progress-bar {
+    background: var(--emca-swal-info);
+}
+
+@keyframes emca-swal-toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(1.5rem) scale(0.92);
+    }
+
+    70% {
+        opacity: 1;
+        transform: translateY(-0.15rem) scale(1.02);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes emca-swal-toast-out {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+
+    to {
+        opacity: 0;
+        transform: translateY(0.85rem) scale(0.94);
+    }
+}
+
+.emca-swal-toast-in {
+    animation: emca-swal-toast-in 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.emca-swal-toast-out {
+    animation: emca-swal-toast-out 0.22s ease-in forwards;
+}

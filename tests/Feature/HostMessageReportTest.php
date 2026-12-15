@@ -68,11 +68,19 @@ test('a host can filter the message report by purpose and status', function () {
 });
 
 test('leads cannot open the host message report', function () {
-    $lead = User::factory()->withoutSubscription()->create();
+    $lead = User::factory()->lead()->create();
 
     $this->actingAs($lead)
         ->get(route('messages.index'))
         ->assertRedirect(route('become-host.create'));
+});
+
+test('hosts without a subscription are sent to choose a plan before the message report', function () {
+    $host = User::factory()->withoutSubscription()->create();
+
+    $this->actingAs($host)
+        ->get(route('messages.index'))
+        ->assertRedirect(route('subscription.index'));
 });
 
 test('guests must sign in to open the message report', function () {

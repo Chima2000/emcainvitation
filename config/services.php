@@ -72,7 +72,7 @@ return [
         'local_port' => (int) env('CANVA_LOCAL_PORT', 3001),
         // Set false until Return navigation + Return URL are configured in the Canva portal.
         'return_navigation' => (bool) env('CANVA_RETURN_NAVIGATION', false),
-        'scopes' => env('CANVA_SCOPES', 'design:content:write design:content:read design:meta:read'),
+        'scopes' => env('CANVA_SCOPES', 'design:content:write design:content:read design:meta:read asset:write'),
         'design_width' => (int) env('CANVA_DESIGN_WIDTH', 1080),
         'design_height' => (int) env('CANVA_DESIGN_HEIGHT', 1520),
     ],

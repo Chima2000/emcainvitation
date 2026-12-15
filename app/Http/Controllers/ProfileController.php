@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\ContinueHostRegistration;
 use App\Http\Controllers\Auth\SessionController;
+use App\Http\Requests\CustomizePasswordRequest;
 use App\Http\Requests\UpdateProfileRequest;
 use App\Models\User;
 use App\Support\ChosenInvitationTemplate;
@@ -60,5 +61,21 @@ class ProfileController extends Controller
         return redirect()
             ->to($next ?? route('dashboard'))
             ->with('status', __('Your profile details have been saved.'));
+    }
+
+    public function updatePassword(CustomizePasswordRequest $request): RedirectResponse
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 403);
+
+        $user->forceFill([
+            'password' => $request->validated('password'),
+            'must_change_password' => false,
+        ])->save();
+
+        return redirect()
+            ->route('dashboard')
+            ->with('status', __('Your password is saved.'));
     }
 }

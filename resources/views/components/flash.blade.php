@@ -6,16 +6,16 @@
 @endphp
 
 @if ($swalStatus)
-    <div class="d-none" data-emca-swal data-emca-swal-icon="success" data-emca-swal-title="{{ __('Saved') }}">{{ $swalStatus }}</div>
+    <div class="d-none" data-emca-swal data-emca-swal-icon="success" data-emca-swal-title="{{ __('Successful') }}">{{ $swalStatus }}</div>
 @endif
 
 @if ($swalError)
-    <div class="d-none" data-emca-swal data-emca-swal-icon="error" data-emca-swal-title="{{ __('Something went wrong') }}">{{ $swalError }}</div>
+    <div class="d-none" data-emca-swal data-emca-swal-icon="error" data-emca-swal-title="{{ __('Denied') }}">{{ $swalError }}</div>
 @endif
 
 @foreach (['top_up', 'package_id', 'canva'] as $flashErrorKey)
     @if ($errors->has($flashErrorKey))
-        <div class="d-none" data-emca-swal data-emca-swal-icon="error" data-emca-swal-title="{{ __('Something went wrong') }}">{{ $errors->first($flashErrorKey) }}</div>
+        <div class="d-none" data-emca-swal data-emca-swal-icon="error" data-emca-swal-title="{{ __('Denied') }}">{{ $errors->first($flashErrorKey) }}</div>
     @endif
 @endforeach
 

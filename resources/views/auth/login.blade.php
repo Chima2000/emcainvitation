@@ -15,9 +15,6 @@
                 <p class="jumuika-auth-mark">{{ __('Invite better. Manage better. Spend less.') }}</p>
                 <h1>{{ __('Sign in') }}</h1>
                 <p class="jumuika-auth-lead">{{ __('Sign in with the phone number that starts with 0.') }}</p>
-                @if (session('status'))
-                    <div class="alert alert-success py-2 small" role="status" data-emca-dismiss>{{ session('status') }}</div>
-                @endif
                 <form method="POST" action="{{ route('login') }}">
                     @csrf
                     <div class="mb-4">

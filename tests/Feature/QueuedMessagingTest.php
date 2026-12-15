@@ -26,7 +26,7 @@ test('sms invitations are queued for the gateway so the host never waits', funct
 
     $this->actingAs($host)
         ->post(route('events.invitations.send', $event), ['channel' => 'sms'])
-        ->assertRedirect(route('events.show', $event).'#messages')
+        ->assertRedirect(route('events.messages.index', $event))
         ->assertSessionHas('status');
 
     Queue::assertPushedOn(QueueName::Messages->value, SendGuestSms::class);

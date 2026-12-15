@@ -18,7 +18,7 @@ test('a lead prepares an event but cannot pay, send invitations, or check guests
         ->assertDontSee(route('wallet.index'), false);
 
     $this->actingAs($lead)
-        ->get(route('events.show', $event))
+        ->get(route('events.door', $event))
         ->assertOk()
         ->assertSee(__('This stays locked during a trial'))
         ->assertDontSee(route('events.check-ins.store', $event), false);
@@ -136,7 +136,7 @@ test('a lead becomes a host immediately when phone verification is off', functio
     expect($lead->refresh()->role)->toBe(UserRole::Host);
 });
 
-test('becoming a host without a location starts the location step', function () {
+test('becoming a host without a location still opens the subscription and shows the profile reminder', function () {
     config([
         'services.sms.base_url' => '',
         'services.sms.username' => '',
@@ -160,15 +160,21 @@ test('becoming a host without a location starts the location step', function () 
             'password_confirmation' => 'Secret@12',
             'terms' => '1',
         ])
-        ->assertRedirect(route('profile.edit'))
-        ->assertSessionHas('status', __('You are now a host. Complete your location details, then choose a subscription.'));
+        ->assertRedirect(route('subscription.index'))
+        ->assertSessionHas('status', __('You are now a host. Choose a subscription, then sign in.'));
 
     expect($lead->refresh()->role)->toBe(UserRole::Host)
         ->and($lead->hasCompletedProfile())->toBeFalse();
 
     $this->actingAs($lead)
+        ->get(route('subscription.index'))
+        ->assertOk()
+        ->assertDontSee(__('Finish your profile. You can update your location whenever you are ready.'), false)
+        ->assertDontSee(__('Update profile'), false);
+
+    $this->actingAs($lead)
         ->get(route('dashboard'))
-        ->assertRedirect(route('profile.edit'));
+        ->assertRedirect(route('subscription.index'));
 
     $this->actingAs($lead)
         ->put(route('profile.update'), [

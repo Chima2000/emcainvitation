@@ -16,27 +16,27 @@
 
 @section('content')
     <div class="row">
-        <div class="col-md-4">
-            <div class="card">
+        <div class="col-6 col-md-4">
+            <div class="card emca-kpi h-100">
                 <div class="card-body">
-                    <span class="d-block text-body small">{{ __('Active hosts') }}</span>
-                    <strong class="fs-3">{{ number_format($activeHosts) }}</strong>
+                    <span class="d-block text-body text-sm">{{ __('Active hosts') }}</span>
+                    <strong class="d-block fs-5 text-dark text-truncate">{{ number_format($activeHosts) }}</strong>
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card">
+        <div class="col-6 col-md-4">
+            <div class="card emca-kpi h-100">
                 <div class="card-body">
-                    <span class="d-block text-body small">{{ __('Hosts without a subscription') }}</span>
-                    <strong class="fs-3">{{ number_format($inactiveHosts) }}</strong>
+                    <span class="d-block text-body text-sm">{{ __('Hosts without a subscription') }}</span>
+                    <strong class="d-block fs-5 text-dark text-truncate">{{ number_format($inactiveHosts) }}</strong>
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="card emca-hero-card">
+        <div class="col-6 col-md-4">
+            <div class="card emca-hero-card h-100">
                 <div class="card-body">
                     <span class="emca-card-label">{{ __('Collected this month') }}</span>
-                    <strong class="d-block fs-3 fw-bold">TZS {{ number_format($collectedThisMonth) }}</strong>
+                    <strong class="d-block fs-3 fw-bold text-truncate">TZS {{ number_format($collectedThisMonth) }}</strong>
                 </div>
             </div>
         </div>

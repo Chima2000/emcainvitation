@@ -12,7 +12,7 @@
     <a href="{{ route('admin.event-categories.index') }}" class="btn btn-light waves-effect">
         <i class="fi fi-rr-apps me-1"></i> {{ __('Manage categories') }}
     </a>
-    <a href="{{ route('admin.canva') }}" class="btn btn-light waves-effect" target="_blank" rel="noopener">
+    <a href="{{ route('admin.canva') }}" class="btn btn-light waves-effect" data-emca-canva-open>
         <i class="fi fi-rr-palette me-1"></i> {{ __('1. Open Canva') }}
     </a>
     <form method="POST" action="{{ route('admin.canva.import') }}" class="d-inline">
@@ -112,7 +112,7 @@
                                 <small class="d-block text-body mb-2">{{ __('Sample preview only. Edit to publish into the shared catalog for every host.') }}</small>
                             @endif
                             <div class="d-flex gap-2">
-                                <a href="{{ route('admin.canva', ['template' => $template->id]) }}" class="btn btn-sm btn-light">{{ __('Open Canva') }}</a>
+                                <a href="{{ route('admin.canva', ['template' => $template->id]) }}" class="btn btn-sm btn-light" data-emca-canva-open>{{ __('Open Canva') }}</a>
                                 <button type="button" class="btn btn-sm btn-light flex-fill" data-bs-toggle="modal" data-bs-target="#templateModal"
                                     data-emca-action="{{ route('admin.templates.update', $template) }}"
                                     data-emca-fill="{{ json_encode(['_method' => 'PUT', 'modal_title' => __('Edit :name', ['name' => $template->name]), 'name' => $template->name, 'category' => $template->category?->slug, 'price' => $template->price, 'host_only' => $template->host_only, 'paper' => $template->paper, 'ink' => $template->ink, 'accent' => $template->accent, 'font' => $template->font->value, 'layout' => $template->layout->value, 'default_headline' => $template->default_headline, 'default_message' => $template->default_message, 'remove_background' => false, 'motif' => $template->motif, 'description' => $template->description]) }}">

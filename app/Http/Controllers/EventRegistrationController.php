@@ -8,7 +8,9 @@ use App\GuestGender;
 use App\Http\Requests\StoreEventRegistrationRequest;
 use App\Models\Contact;
 use App\Models\Event;
+use App\Models\PledgeTier;
 use App\PledgeStatus;
+use App\Support\EventPledgeGate;
 use App\Support\GuestRoster;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -18,10 +20,15 @@ class EventRegistrationController extends Controller
     public function show(string $token): View
     {
         $event = $this->event($token);
+        $gated = EventPledgeGate::requiresPaidPledge($event);
 
         return view('events.register', [
             'event' => $event,
             'acceptsPledges' => $event->moduleEnabled('pledges'),
+            'pledgeGate' => $gated,
+            'pledgeTiers' => $gated
+                ? $event->pledgeTiers()->orderBy('sort_order')->orderBy('id')->get()
+                : collect(),
         ]);
     }
 
@@ -30,9 +37,16 @@ class EventRegistrationController extends Controller
         string $token,
         IssueGuestPass $issueGuestPass,
     ): RedirectResponse {
+        if (filled($request->input('website'))) {
+            return redirect()
+                ->route('events.register.show', $token)
+                ->with('status', __('You are on the list. Keep this card for the door.'));
+        }
+
         $event = $this->event($token);
         $validated = $request->validated();
         $roster = GuestRoster::forEvent($event);
+        $gated = EventPledgeGate::requiresPaidPledge($event);
 
         if ($roster->conflicts($validated['name'], $validated['phone'] ?? null, $validated['email'] ?? null) !== []) {
             return back()
@@ -77,6 +91,21 @@ class EventRegistrationController extends Controller
             ]);
         }
 
+        $tier = null;
+
+        if ($gated) {
+            $tier = PledgeTier::query()
+                ->where('event_id', $event->id)
+                ->whereKey($validated['pledge_tier_id'] ?? null)
+                ->first();
+
+            if ($tier === null) {
+                return back()->withInput()->withErrors([
+                    'pledge_tier_id' => __('Choose a contribution level.'),
+                ]);
+            }
+        }
+
         $guest = $issueGuestPass->handle($event, [
             'name' => $validated['name'],
             'phone' => $validated['phone'] ?? null,
@@ -96,13 +125,30 @@ class EventRegistrationController extends Controller
             $guest->gender?->value,
         );
 
+        if ($gated && $tier instanceof PledgeTier) {
+            $event->pledges()->create([
+                'guest_id' => $guest->id,
+                'pledge_tier_id' => $tier->id,
+                'donor_name' => $guest->name,
+                'phone' => $guest->phone,
+                'amount' => $tier->amount,
+                'status' => PledgeStatus::Pending,
+                'note' => $validated['pledge_notes'] ?? null,
+            ]);
+
+            return redirect()
+                ->route('events.pledge-claim.show', $guest->claim_token)
+                ->with('status', __('You are on the list. Pay your contribution, then tap “I have paid” so the host can confirm.'));
+        }
+
         if ($event->moduleEnabled('pledges') && (int) ($validated['pledge_amount'] ?? 0) > 0) {
             $event->pledges()->create([
                 'guest_id' => $guest->id,
                 'donor_name' => $guest->name,
+                'phone' => $guest->phone,
                 'amount' => (int) $validated['pledge_amount'],
                 'status' => PledgeStatus::Pending,
-                'notes' => $validated['pledge_notes'] ?? null,
+                'note' => $validated['pledge_notes'] ?? null,
             ]);
         }
 
@@ -115,7 +161,7 @@ class EventRegistrationController extends Controller
     {
         return Event::query()
             ->where('registration_token', $token)
-            ->whereIn('status', [EventStatus::Published, EventStatus::PendingReview, EventStatus::Draft])
+            ->where('status', EventStatus::Published)
             ->firstOrFail();
     }
 }

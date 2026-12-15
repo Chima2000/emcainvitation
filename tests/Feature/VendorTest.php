@@ -10,7 +10,7 @@ test('a saved vendor is announced only in the vendors section', function () {
     $event = Event::factory()->for($host)->create();
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.vendors.index', $event))
         ->followingRedirects()
         ->post(route('events.vendors.store', $event), [
             'name' => 'Asha Kitchen',
@@ -38,13 +38,13 @@ test('a host can edit and save a vendor', function () {
     ]);
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.vendors.index', $event))
         ->assertOk()
         ->assertSee('data-emca-confirm="'.e(__('Remove this vendor?')).'"', false)
         ->assertSee(__('Save vendor'), false);
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.vendors.index', $event))
         ->patch(route('events.vendors.update', [$event, $vendor]), [
             'name' => 'Asha Catering',
             'category' => 'Catering',
@@ -53,7 +53,7 @@ test('a host can edit and save a vendor', function () {
             'status' => VendorStatus::Booked->value,
             'notes' => 'Dinner',
         ])
-        ->assertRedirect(route('events.show', $event).'#vendors')
+        ->assertRedirect(route('events.vendors.index', $event))
         ->assertSessionHas('vendor_notice', __('Vendor updated.'))
         ->assertSessionMissing('status');
 
@@ -76,11 +76,11 @@ test('changing a vendor status stays in the vendors section', function () {
     ]);
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.vendors.index', $event))
         ->patch(route('events.vendors.update', [$event, $vendor]), [
             'status' => VendorStatus::Booked->value,
         ])
-        ->assertRedirect(route('events.show', $event).'#vendors')
+        ->assertRedirect(route('events.vendors.index', $event))
         ->assertSessionHas('vendor_notice', __('Vendor updated.'))
         ->assertSessionMissing('status');
 
@@ -118,9 +118,9 @@ test('removing a vendor keeps the notice in the vendors section', function () {
     ]);
 
     $this->actingAs($host)
-        ->from(route('events.show', $event))
+        ->from(route('events.vendors.index', $event))
         ->delete(route('events.vendors.destroy', [$event, $vendor]))
-        ->assertRedirect(route('events.show', $event).'#vendors')
+        ->assertRedirect(route('events.vendors.index', $event))
         ->assertSessionHas('vendor_notice', __('Vendor removed.'))
         ->assertSessionMissing('status');
 

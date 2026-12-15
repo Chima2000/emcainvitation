@@ -7,7 +7,7 @@ final class CardTextSlots
     /**
      * @var list<string>
      */
-    public const Keys = ['kicker', 'hosts', 'guest', 'title', 'details', 'message', 'headline', 'footer'];
+    public const Keys = ['kicker', 'hosts', 'guest', 'title', 'details', 'message', 'headline'];
 
     /**
      * @return array<string, array{top: float, left: float, width: float, align: string, height?: float}>
@@ -15,14 +15,13 @@ final class CardTextSlots
     public static function defaults(): array
     {
         return [
-            'kicker' => ['top' => 8.0, 'left' => 10.0, 'width' => 80.0, 'align' => 'center'],
-            'hosts' => ['top' => 16.0, 'left' => 10.0, 'width' => 80.0, 'align' => 'center'],
-            'guest' => ['top' => 24.0, 'left' => 15.0, 'width' => 70.0, 'align' => 'center'],
-            'title' => ['top' => 32.0, 'left' => 8.0, 'width' => 84.0, 'align' => 'center'],
-            'details' => ['top' => 48.0, 'left' => 12.0, 'width' => 76.0, 'align' => 'center'],
-            'message' => ['top' => 62.0, 'left' => 12.0, 'width' => 76.0, 'align' => 'center'],
-            'headline' => ['top' => 74.0, 'left' => 10.0, 'width' => 80.0, 'align' => 'center'],
-            'footer' => ['top' => 86.0, 'left' => 30.0, 'width' => 40.0, 'align' => 'center'],
+            'kicker' => ['top' => 8.5, 'left' => 10.0, 'width' => 80.0, 'align' => 'center'],
+            'hosts' => ['top' => 17.5, 'left' => 8.0, 'width' => 84.0, 'align' => 'center'],
+            'guest' => ['top' => 28.5, 'left' => 15.0, 'width' => 70.0, 'align' => 'center'],
+            'message' => ['top' => 36.0, 'left' => 10.0, 'width' => 80.0, 'align' => 'center'],
+            'headline' => ['top' => 45.5, 'left' => 10.0, 'width' => 80.0, 'align' => 'center'],
+            'title' => ['top' => 51.5, 'left' => 8.0, 'width' => 84.0, 'align' => 'center'],
+            'details' => ['top' => 51.5, 'left' => 10.0, 'width' => 80.0, 'align' => 'center'],
         ];
     }
 

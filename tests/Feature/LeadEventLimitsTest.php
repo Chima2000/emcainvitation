@@ -94,12 +94,12 @@ test('a lead cannot add an eleventh guest', function () {
     Guest::factory()->for($event)->count(10)->create();
 
     $this->actingAs($lead)
-        ->from(route('events.show', $event))
+        ->from(route('events.guests.index', $event))
         ->post(route('events.guests.store', $event), [
             'name' => 'Extra Guest',
             'party_size' => 1,
         ])
-        ->assertRedirect(route('events.show', $event))
+        ->assertRedirect(route('events.guests.index', $event))
         ->assertSessionHasErrors('name');
 
     expect($event->guests()->count())->toBe(10);
@@ -107,5 +107,6 @@ test('a lead cannot add an eleventh guest', function () {
     $this->actingAs($lead)
         ->get(route('events.show', $event))
         ->assertOk()
-        ->assertDontSee(__('Add guest'), false);
+        ->assertSee(__('Open guests'))
+        ->assertDontSee(__('Add a guest'));
 });

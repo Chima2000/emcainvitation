@@ -70,8 +70,7 @@ final class PendingHostSignup
     public function isReadyToPay(Request $request): bool
     {
         return $this->details($request) !== null
-            && $this->isVerified($request)
-            && $this->hasProfile($request);
+            && $this->isVerified($request);
     }
 
     public function forget(Request $request): void

@@ -19,11 +19,19 @@ return [
     'event_statuses' => [
         'draft' => 'Rasimu',
         'pending_payment' => 'Inasubiri malipo',
-        'pending_review' => 'Inasubiri uthibitisho wa msimamizi',
+        'pending_review' => 'Inasubiri ukaguzi (ya zamani)',
         'published' => 'Imechapishwa',
         'completed' => 'Imekamilika',
         'cancelled' => 'Imefutwa',
         'archived' => 'Imehifadhiwa',
+    ],
+
+    'payment_statuses' => [
+        'unpaid' => 'Haijalipwa',
+        'pending' => 'Malipo yanasubiri',
+        'paid' => 'Imelipwa',
+        'failed' => 'Malipo yameshindikana',
+        'refunded' => 'Imerejeshwa',
     ],
 
     'payment_intent_statuses' => [
@@ -105,6 +113,19 @@ return [
         'expense' => 'Matumizi',
     ],
 
+    'committee_roles' => [
+        'chair' => 'Mwenyekiti',
+        'secretary' => 'Katibu',
+        'treasurer' => 'Mtunza hazina',
+        'member' => 'Mjumbe',
+    ],
+
+    'meeting_attendance' => [
+        'present' => 'Amehudhuria',
+        'absent' => 'Hajahudhuria',
+        'excused' => 'Ameombwa ruhusa',
+    ],
+
     'wallet_entries' => [
         'top_up' => 'Kuongeza salio',
         'package_purchase' => 'Ununuzi wa kifurushi',
@@ -164,6 +185,32 @@ return [
         'sms' => 'Kutuma mwaliko kwa SMS.',
         'reminder' => 'Kikumbusho kwa wageni ambao bado hawajajibu.',
         'thank_you' => 'Shukrani baada ya sherehe kwa waliohudhuria.',
+    ],
+
+    'activity_actions' => [
+        'event' => [
+            'created' => 'Aliunda tukio',
+            'updated' => 'Alisasisha tukio',
+            'published' => 'Alichapisha tukio',
+            'cancelled' => 'Alighairi tukio',
+            'archived' => 'Alihifadhi tukio kwenye kumbukumbu',
+        ],
+        'guest' => [
+            'created' => 'Aliongeza mgeni',
+            'updated' => 'Alisasisha mgeni',
+            'deleted' => 'Aliondoa mgeni',
+            'imported' => 'Aliingiza wageni',
+            'checked_in' => 'Aliingiza mgeni (check-in)',
+        ],
+        'messages' => [
+            'sent' => 'Aliandaa ujumbe kwa wageni',
+        ],
+        'package' => [
+            'purchased' => 'Alinunua kifurushi',
+        ],
+        'moderation' => [
+            'blocked' => 'Uchapishaji umezuiwa na ukaguzi wa maudhui',
+        ],
     ],
 
 ];

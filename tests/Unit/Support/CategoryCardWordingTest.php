@@ -12,10 +12,10 @@ test('weddings and contribution meetings use different invitation wording', func
     $contribution = CategoryCardWording::for('contribution');
     $funeral = CategoryCardWording::for('funeral');
 
-    expect($wedding['invite_line'])->not->toBe($contribution['invite_line'])
+    expect($wedding['hosts_line'])->not->toBe($contribution['hosts_line'])
         ->and($wedding['message'])->not->toBe($contribution['message'])
-        ->and($funeral['kicker'])->toBe(__('Tangazo la Mazishi'))
-        ->and($contribution['guest_title_line'])->toBe(__('Mr&Mrs / Mr / Mwl. / Dr. / Prof. / Mh. / Miss'))
+        ->and($funeral['kicker'])->toBe(__('Funeral Announcement'))
+        ->and($contribution['guest_title_line'])->toBe(__('Mr & Mrs / Mr / Teacher / Dr. / Prof. / Hon. / Miss'))
         ->and($wedding['closing_line'])->toContain('harusi');
 });
 
@@ -35,6 +35,6 @@ test('map for categories keys each slug to translated wording', function () {
     $map = CategoryCardWording::mapFor($categories);
 
     expect($map)->toHaveKeys(['birthday', 'corporate'])
-        ->and($map['birthday']['kicker'])->toBe(__('Mwaliko wa Siku ya Kuzaliwa'))
-        ->and($map['corporate']['invite_line'])->toBe(__('Management of … cordially invites you'));
+        ->and($map['birthday']['kicker'])->toBe(__('BIRTHDAY Invitation'))
+        ->and($map['corporate']['invite_line'])->toBe(__('cordially invites you'));
 });

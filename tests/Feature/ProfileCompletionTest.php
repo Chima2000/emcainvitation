@@ -8,30 +8,28 @@ test('a guest is sent to sign in before opening profile details', function () {
         ->assertRedirect(route('login'));
 });
 
-test('an incomplete host sees the profile steps and is kept out of the dashboard', function () {
+test('an incomplete host can open the dashboard and is reminded to finish the profile', function () {
     $host = User::factory()->create(['profile_completed_at' => null]);
 
     $this->actingAs($host)
         ->get(route('profile.edit'))
         ->assertOk()
-        ->assertSee(__('Step 2 of 2'), false)
-        ->assertSee(__('Country'), false)
-        ->assertSee(__('Region'), false)
-        ->assertSee(__('District'), false)
-        ->assertSee(__('Ward'), false)
-        ->assertSee('/locations', false)
-        ->assertSee(__('Not listed (enter manually)'), false)
-        ->assertSee('data-profile-draft', false)
-        ->assertSee('data-step-jump="1"', false)
-        ->assertSee('data-step-jump="2"', false)
-        ->assertSee(__('You can move between these steps. Your details stay here until you save.'), false)
+        ->assertSee($host->name, false)
+        ->assertSee($host->email, false)
+        ->assertDontSee(__('Finish your profile. You can update your location whenever you are ready.'), false)
+        ->assertDontSee(__('Choose your location'), false)
+        ->assertDontSee(__('Country'), false)
+        ->assertDontSee(__('House, building or landmark (optional)'), false)
+        ->assertDontSee('name="country"', false)
         ->assertSee('profile-edit-page-content', false)
         ->assertSee('profile-edit-page', false)
         ->assertSee('justify-content-center', false);
 
     $this->actingAs($host)
         ->get(route('dashboard'))
-        ->assertRedirect(route('profile.edit'));
+        ->assertOk()
+        ->assertDontSee(__('Finish your profile. You can update your location whenever you are ready.'), false)
+        ->assertDontSee(__('Update profile'), false);
 });
 
 test('a lead opens the dashboard before adding a location', function () {
@@ -45,12 +43,12 @@ test('a lead opens the dashboard before adding a location', function () {
     $this->actingAs($lead)
         ->get(route('dashboard'))
         ->assertOk()
-        ->assertDontSee(__('Step 2 of 2'), false);
+        ->assertDontSee(__('Finish your profile. You can update your location whenever you are ready.'), false);
 
     $this->actingAs($lead)
         ->get(route('profile.edit'))
         ->assertOk()
-        ->assertDontSee(__('Step 2 of 2'), false);
+        ->assertDontSee(__('Finish your profile. You can update your location whenever you are ready.'), false);
 
     $this->actingAs($lead)
         ->get(route('become-host.create'))
@@ -93,7 +91,8 @@ test('a host saves a listed location before accessing the dashboard', function (
 
     $this->actingAs($host)
         ->get(route('dashboard'))
-        ->assertOk();
+        ->assertOk()
+        ->assertDontSee(__('Finish your profile. You can update your location whenever you are ready.'), false);
 });
 
 test('a host cannot submit a district that belongs to a different region', function () {

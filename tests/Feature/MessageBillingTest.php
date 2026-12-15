@@ -15,7 +15,7 @@ test('pay as you go invitations charge the card and channel rate per guest', fun
 
     $this->actingAs($host)
         ->post(route('events.invitations.send', $event), ['channel' => 'whatsapp'])
-        ->assertRedirect(route('events.show', $event).'#messages')
+        ->assertRedirect(route('events.messages.index', $event))
         ->assertSessionHas('status');
 
     $entry = $host->walletTransactions()->sole();
@@ -102,7 +102,7 @@ test('a packaged event page opens when trial messages exist', function () {
     $this->actingAs($host)->post(route('events.package.store', $event), ['package_id' => $package->id]);
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.messages.index', $event))
         ->assertOk()
         ->assertSee(__('labels.purposes.invitation'))
         ->assertDontSee(__('labels.purposes.trial').'</span>');
@@ -115,10 +115,14 @@ test('the event page shows the price per message and the wallet balance', functi
     $event = Event::factory()->for($host)->create();
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.billing', $event))
         ->assertOk()
         ->assertSee('id="billing"', false)
-        ->assertSee('TZS 45,000')
+        ->assertSee('TZS 45,000');
+
+    $this->actingAs($host)
+        ->get(route('events.messages.index', $event))
+        ->assertOk()
         ->assertSee('TZS 1,300');
 });
 
@@ -134,7 +138,7 @@ test('the event page shows only the 15 most recent messages', function () {
     }
 
     $this->actingAs($host)
-        ->get(route('events.show', $event))
+        ->get(route('events.messages.index', $event))
         ->assertOk()
         ->assertSee(__('Show messages'))
         ->assertSee('id="message-list" hidden', false)

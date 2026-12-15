@@ -54,13 +54,15 @@ class RegisteredUserController extends Controller
                 $pendingHostSignup->rememberDetails($request, $details, phoneVerified: false);
                 $pendingHostSignup->markVerified($request);
 
-                return redirect()->route('register.profile');
+                return redirect()->route('register.subscription');
             }
 
             Auth::login($registerHost->handle($details, phoneVerified: false));
             $request->session()->regenerate();
 
-            return redirect()->route('profile.edit');
+            return redirect()
+                ->route('dashboard')
+                ->with('status', __('Your account is active.'));
         }
 
         if (! $sendVerificationCode->handle(SendVerificationCode::Registration, $details['phone'], $details['first_name'])) {

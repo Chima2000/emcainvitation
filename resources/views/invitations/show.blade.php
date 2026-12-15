@@ -12,7 +12,7 @@
     @endphp
     <meta property="og:type" content="website">
     <meta property="og:title" content="{{ __(':hosts invites you to :title', ['hosts' => $event->hostsLabel(), 'title' => $event->title]) }}">
-    <meta property="og:description" content="{{ __('On :when at :venue', ['when' => $event->event_date->timezone(config('app.timezone'))->translatedFormat('l, j F Y, g:i A'), 'venue' => $event->venue]) }}">
+    <meta property="og:description" content="{{ __('On :when at :venue', ['when' => $event->formatSchedule() ?? '', 'venue' => $event->venue]) }}">
     <meta property="og:url" content="{{ route('invitations.show', $guest->token) }}">
     @if (filled($shareImage))
         <meta property="og:image" content="{{ $shareImage }}">
@@ -28,22 +28,68 @@
 
     <section class="section-padding fix">
         <div class="auto-container">
+            <div
+                class="emca-invite-reveal"
+                data-invite-reveal
+                data-invite-token="{{ $guest->token }}"
+            >
+                <div class="emca-invite-seal" data-invite-seal hidden>
+                    <button
+                        type="button"
+                        class="emca-invite-seal__btn"
+                        data-invite-open
+                        aria-expanded="false"
+                        aria-controls="emca-invite-body"
+                    >
+                        <span class="emca-invite-seal__liner" aria-hidden="true"></span>
+                        <span class="emca-invite-seal__flap" aria-hidden="true"></span>
+                        <span class="emca-invite-seal__panel">
+                            <span class="emca-invite-seal__hosts">{{ $event->hostsLabel() }}</span>
+                            <span class="emca-invite-seal__title">{{ $event->title }}</span>
+                            <span class="emca-invite-seal__for">{{ __('For :name', ['name' => $guest->name]) }}</span>
+                            <span class="emca-invite-seal__cta">{{ __('Tap to open') }}</span>
+                        </span>
+                        <span class="emca-invite-seal__wax" aria-hidden="true"><span></span></span>
+                    </button>
+                </div>
+
+                @if (filled($event->introVideoUrl()))
+                    <div class="emca-invite-video" data-invite-video hidden>
+                        <div class="emca-invite-video__frame">
+                            <video
+                                data-invite-video-el
+                                playsinline
+                                preload="metadata"
+                                src="{{ $event->introVideoUrl() }}"
+                            ></video>
+                            <div class="emca-invite-video__actions">
+                                <button type="button" class="emca-invite-video__skip" data-invite-video-skip>
+                                    {{ __('Continue to invitation') }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+
+                <div class="emca-invite-body" id="emca-invite-body" data-invite-body>
             <div class="row g-5 align-items-start">
                 <div class="col-lg-6 wow fadeInLeft" data-wow-delay="200ms">
                     <div class="emca-guest-card" data-guest-card>
                         <x-invitation-card
                             :design="$event->cardDesign()"
+                            :category-slug="$event->type?->slug"
                             :kicker="$event->cardKicker()"
                             :title="$event->title"
-                            :hosts="$event->hostsLabel()"
+                            :hosts="$event->cardHostsLabel()"
                             :invite-line="$event->invite_line"
                             :guest-title-line="$event->guest_title_line"
                             :headline="$event->cardHeadline()"
-                            :when="$event->event_date->timezone(config('app.timezone'))->translatedFormat('l, j F Y, g:i A')"
+                            :when="$event->formatSchedule()"
                             :venue="$event->venue"
                             :message="$event->cardMessage()"
                             :closing-line="$event->closing_line"
                             :contact-line="$event->contact_line"
+                            :hosted-by="$event->cardHostedBy()"
                             :dress-code="$event->dress_code"
                             :dress-code-colors="$event->dress_code_colors ?? []"
                             :lines="$event->weddingCardLines()"
@@ -63,6 +109,18 @@
                         <h2 class="h2 title">{{ $guest->name }}</h2>
                     </div>
                     <p class="text">{{ __('Show the card number or the code at the door. It can be used once.') }}</p>
+
+                    @include('invitations.partials.event-details')
+                    @include('invitations.partials.guestbook')
+                    @include('invitations.partials.gift-registry')
+                    @include('invitations.partials.guest-gala-upload')
+
+                    @if (filled($event->special_instructions))
+                        <div class="emca-panel mt-20">
+                            <p class="mb-0"><strong>{{ __('Notes from the host') }}</strong></p>
+                            <p class="mb-0 mt-2">{{ $event->special_instructions }}</p>
+                        </div>
+                    @endif
                     @if (! $event->rsvpIsOpen())
                         <div class="emca-panel mt-30">
                             <p class="mb-0">{{ __('RSVP is closed for this event.') }}</p>
@@ -70,6 +128,10 @@
                     @else
                         <form method="POST" action="{{ route('invitations.rsvp', $guest->token) }}" class="emca-form emca-panel mt-30">
                             @csrf
+                            <div class="emca-honeypot" aria-hidden="true">
+                                <label for="website">{{ __('Website') }}</label>
+                                <input type="text" name="website" id="website" value="" tabindex="-1" autocomplete="off">
+                            </div>
                             <h3 class="h4 mb-20">{{ __('Will you attend?') }}</h3>
                             <div class="emca-rsvp-options">
                                 @foreach ([[\App\RsvpStatus::Attending, __('Yes, I will attend'), 'fa-circle-check'], [\App\RsvpStatus::Declined, __('No, I cannot attend'), 'fa-circle-xmark']] as [$status, $label, $icon])
@@ -93,9 +155,28 @@
                                 @endunless
                                 @error('party_size')<p class="form-error">{{ $message }}</p>@enderror
                             </div>
+                            @if ($event->meal_preferences_enabled)
+                                <div class="mb-30">
+                                    <label class="form-label" for="meal_preference">{{ __('Meal preference') }}</label>
+                                    <select class="form-control" id="meal_preference" name="meal_preference">
+                                        <option value="">{{ __('No preference') }}</option>
+                                        @foreach ([
+                                            'Vegetarian' => __('Vegetarian'),
+                                            'Chicken' => __('Chicken'),
+                                            'Fish' => __('Fish'),
+                                            'Other' => __('Other'),
+                                        ] as $mealValue => $mealLabel)
+                                            <option value="{{ $mealValue }}" @selected(old('meal_preference', $guest->meal_preference) === $mealValue)>{{ $mealLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('meal_preference')<p class="form-error">{{ $message }}</p>@enderror
+                                </div>
+                            @endif
                             <x-site-button>{{ __('Save reply') }}</x-site-button>
                         </form>
                     @endif
+                </div>
+            </div>
                 </div>
             </div>
         </div>
@@ -105,6 +186,151 @@
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
     <script>
+        (function () {
+            const root = document.querySelector('[data-invite-reveal]');
+            if (! root) {
+                return;
+            }
+
+            const seal = root.querySelector('[data-invite-seal]');
+            const openBtn = root.querySelector('[data-invite-open]');
+            const body = root.querySelector('[data-invite-body]');
+            const videoStage = root.querySelector('[data-invite-video]');
+            const videoEl = root.querySelector('[data-invite-video-el]');
+            const videoSkip = root.querySelector('[data-invite-video-skip]');
+            const storageKey = 'emca-invite-open:' + (root.dataset.inviteToken || '');
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const alreadyOpen = storageKey !== 'emca-invite-open:' && window.sessionStorage.getItem(storageKey) === '1';
+
+            function playOpenChime() {
+                if (reduceMotion || (! window.AudioContext && ! window.webkitAudioContext)) {
+                    return;
+                }
+
+                try {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    const ctx = new Ctx();
+                    const now = ctx.currentTime;
+                    [[523.25, 0], [659.25, 0.08], [783.99, 0.16]].forEach(function (tone) {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.value = tone[0];
+                        gain.gain.setValueAtTime(0.0001, now + tone[1]);
+                        gain.gain.exponentialRampToValueAtTime(0.05, now + tone[1] + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + tone[1] + 0.28);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + tone[1]);
+                        osc.stop(now + tone[1] + 0.32);
+                    });
+                    window.setTimeout(function () {
+                        ctx.close();
+                    }, 700);
+                } catch (error) {
+                    // Ignore audio failures; invitation still opens.
+                }
+            }
+
+            function showBody(persist) {
+                root.classList.remove('is-sealed', 'is-opening', 'is-video');
+                root.classList.add('is-open');
+                if (seal) {
+                    seal.hidden = true;
+                }
+                if (videoStage) {
+                    videoStage.hidden = true;
+                }
+                if (videoEl) {
+                    videoEl.pause();
+                }
+                if (body) {
+                    body.removeAttribute('inert');
+                }
+                if (openBtn) {
+                    openBtn.setAttribute('aria-expanded', 'true');
+                }
+                if (persist && storageKey !== 'emca-invite-open:') {
+                    window.sessionStorage.setItem(storageKey, '1');
+                }
+            }
+
+            function showVideo() {
+                root.classList.remove('is-sealed', 'is-opening');
+                root.classList.add('is-video');
+                if (seal) {
+                    seal.hidden = true;
+                }
+                if (body) {
+                    body.setAttribute('inert', '');
+                }
+                if (videoStage) {
+                    videoStage.hidden = false;
+                }
+                if (videoEl) {
+                    videoEl.muted = false;
+                    const playPromise = videoEl.play();
+                    if (playPromise && typeof playPromise.catch === 'function') {
+                        playPromise.catch(function () {
+                            videoEl.controls = true;
+                        });
+                    }
+                }
+            }
+
+            function sealInvite() {
+                root.classList.add('is-sealed');
+                root.classList.remove('is-open', 'is-video');
+                if (seal) {
+                    seal.hidden = false;
+                }
+                if (videoStage) {
+                    videoStage.hidden = true;
+                }
+                if (body) {
+                    body.setAttribute('inert', '');
+                }
+                if (openBtn) {
+                    openBtn.setAttribute('aria-expanded', 'false');
+                    openBtn.focus({ preventScroll: true });
+                }
+            }
+
+            function afterEnvelope(persist) {
+                if (videoEl && videoStage && ! reduceMotion) {
+                    if (persist && storageKey !== 'emca-invite-open:') {
+                        window.sessionStorage.setItem(storageKey, '1');
+                    }
+                    showVideo();
+                    return;
+                }
+
+                showBody(persist);
+            }
+
+            if (alreadyOpen || reduceMotion) {
+                showBody(false);
+            } else {
+                sealInvite();
+            }
+
+            openBtn?.addEventListener('click', function () {
+                playOpenChime();
+                root.classList.add('is-opening');
+                window.setTimeout(function () {
+                    afterEnvelope(true);
+                }, reduceMotion ? 0 : 620);
+            });
+
+            videoSkip?.addEventListener('click', function () {
+                showBody(true);
+            });
+
+            videoEl?.addEventListener('ended', function () {
+                showBody(true);
+            });
+        })();
+
         document.querySelectorAll('[data-qr]').forEach((node) => {
             if (!window.QRCode || !node.dataset.qr) {
                 return;
@@ -117,6 +343,47 @@
                 colorLight: '#ffffff',
                 correctLevel: window.QRCode.CorrectLevel.M,
             });
+        });
+
+        document.querySelectorAll('[data-jp-countdown]').forEach((root) => {
+            const targetMs = Date.parse(root.dataset.target || '');
+            if (! Number.isFinite(targetMs)) {
+                return;
+            }
+
+            const grid = root.querySelector('[data-jp-countdown-grid]');
+            const status = root.querySelector('[data-jp-countdown-status]');
+            const days = root.querySelector('[data-jp-days]');
+            const hours = root.querySelector('[data-jp-hours]');
+            const mins = root.querySelector('[data-jp-mins]');
+            const secs = root.querySelector('[data-jp-secs]');
+
+            function paint() {
+                const diff = targetMs - Date.now();
+
+                if (diff <= 0) {
+                    if (grid) {
+                        grid.classList.add('d-none');
+                    }
+                    if (status) {
+                        status.textContent = root.dataset.labelNow || '';
+                        status.classList.remove('d-none');
+                    }
+                    return false;
+                }
+
+                const totalSec = Math.floor(diff / 1000);
+                if (days) days.textContent = String(Math.floor(totalSec / 86400));
+                if (hours) hours.textContent = String(Math.floor((totalSec % 86400) / 3600));
+                if (mins) mins.textContent = String(Math.floor((totalSec % 3600) / 60));
+                if (secs) secs.textContent = String(totalSec % 60);
+
+                return true;
+            }
+
+            if (paint()) {
+                window.setInterval(paint, 1000);
+            }
         });
         function cardPdf(blob) {
             const pageWidth = 419.53;
@@ -266,7 +533,7 @@
                     return;
                 }
 
-                window.alert(@json(__('The card could not be saved on this phone. Print it instead.')));
+                window.emcaAlert({ icon: 'error', text: @json(__('The card could not be saved on this phone. Print it instead.')) });
             } finally {
                 card.style.transform = previousTransform;
                 card.style.transformOrigin = previousOrigin;
@@ -280,6 +547,310 @@
 
 @push('head')
     <style>
+        .emca-invite-reveal {
+            position: relative;
+        }
+
+        .emca-invite-seal,
+        .emca-invite-video {
+            display: none;
+            justify-content: center;
+            padding: 1.5rem 0 2rem;
+        }
+
+        .emca-invite-reveal.is-sealed .emca-invite-seal,
+        .emca-invite-reveal.is-video .emca-invite-video {
+            display: flex;
+        }
+
+        .emca-invite-reveal.is-sealed .emca-invite-body,
+        .emca-invite-reveal.is-video .emca-invite-body {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+            pointer-events: none;
+        }
+
+        .emca-invite-seal__btn {
+            position: relative;
+            width: min(100%, 21rem);
+            border: 0;
+            padding: 0;
+            background: transparent;
+            cursor: pointer;
+            text-align: center;
+            color: inherit;
+            perspective: 900px;
+            filter: drop-shadow(0 22px 36px rgba(50, 0, 0, 0.28));
+        }
+
+        .emca-invite-seal__btn:focus-visible {
+            outline: 2px solid #940000;
+            outline-offset: 6px;
+            border-radius: 0.75rem;
+        }
+
+        .emca-invite-seal__liner {
+            position: absolute;
+            inset: 4.2rem 0.9rem 0.65rem;
+            border-radius: 0 0 0.85rem 0.85rem;
+            background:
+                linear-gradient(135deg, rgba(255, 248, 230, 0.55), rgba(255, 255, 255, 0.08) 40%, transparent 70%),
+                repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0 2px, transparent 2px 6px);
+            pointer-events: none;
+        }
+
+        .emca-invite-seal__flap {
+            display: block;
+            height: 5rem;
+            margin: 0 0.65rem -1px;
+            background:
+                linear-gradient(180deg, #4a0000 0%, #7a0000 38%, #940000 100%);
+            clip-path: polygon(0 100%, 50% 8%, 100% 100%);
+            transform-origin: top center;
+            box-shadow: inset 0 -8px 18px rgba(0, 0, 0, 0.18);
+        }
+
+        .emca-invite-seal__panel {
+            display: grid;
+            gap: 0.45rem;
+            justify-items: center;
+            padding: 3.1rem 1.5rem 2.35rem;
+            border-radius: 0 0 1rem 1rem;
+            background:
+                radial-gradient(circle at 50% 12%, rgba(255, 220, 180, 0.22), transparent 40%),
+                linear-gradient(165deg, #b01d1d 0%, #940000 42%, #5c0000 100%);
+            color: #fff7ef;
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.18),
+                inset 0 -20px 40px rgba(0, 0, 0, 0.18);
+            min-height: 15rem;
+            place-content: center;
+            border: 1px solid rgba(255, 220, 180, 0.18);
+            border-top: 0;
+        }
+
+        .emca-invite-seal__hosts {
+            font-size: 1.2rem;
+            font-weight: 700;
+            line-height: 1.3;
+            max-width: 17rem;
+            text-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+        }
+
+        .emca-invite-seal__title {
+            font-size: 0.86rem;
+            opacity: 0.88;
+            max-width: 17rem;
+            line-height: 1.35;
+        }
+
+        .emca-invite-seal__for {
+            font-size: 0.95rem;
+            opacity: 0.95;
+            max-width: 17rem;
+            margin-top: 0.15rem;
+        }
+
+        .emca-invite-seal__cta {
+            margin-top: 0.55rem;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            opacity: 0.96;
+            animation: emca-invite-pulse 1.8s ease-in-out infinite;
+        }
+
+        .emca-invite-seal__wax {
+            position: absolute;
+            left: 50%;
+            top: 4.15rem;
+            width: 3.5rem;
+            height: 3.5rem;
+            margin-left: -1.75rem;
+            border-radius: 999px;
+            background:
+                radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.45), transparent 42%),
+                radial-gradient(circle at 50% 55%, #e0b84a 0%, #b8860b 55%, #6b4f08 100%);
+            box-shadow:
+                0 8px 16px rgba(0, 0, 0, 0.28),
+                inset 0 -3px 6px rgba(0, 0, 0, 0.2);
+            pointer-events: none;
+            display: grid;
+            place-items: center;
+        }
+
+        .emca-invite-seal__wax span {
+            width: 1.15rem;
+            height: 1.15rem;
+            border: 1.5px solid rgba(90, 50, 0, 0.45);
+            border-radius: 999px;
+            box-shadow: inset 0 0 0 2px rgba(255, 230, 160, 0.25);
+        }
+
+        .emca-invite-video__frame {
+            width: min(100%, 26rem);
+            display: grid;
+            gap: 0.85rem;
+        }
+
+        .emca-invite-video__frame video {
+            width: 100%;
+            border-radius: 0.85rem;
+            background: #111;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+            max-height: min(70vh, 28rem);
+            object-fit: contain;
+        }
+
+        .emca-invite-video__actions {
+            display: flex;
+            justify-content: center;
+        }
+
+        .emca-invite-video__skip {
+            min-height: 42px;
+            padding: 0.55rem 1.25rem;
+            border: 0;
+            border-radius: 999px;
+            background: #940000;
+            color: #fff;
+            font-weight: 650;
+            font-size: 0.9rem;
+        }
+
+        .emca-invite-reveal.is-opening .emca-invite-seal__flap {
+            animation: emca-invite-flap 0.58s ease forwards;
+        }
+
+        .emca-invite-reveal.is-opening .emca-invite-seal__btn {
+            animation: emca-invite-lift 0.58s ease forwards;
+        }
+
+        .emca-invite-reveal.is-opening .emca-invite-seal__wax {
+            animation: emca-invite-wax 0.45s ease forwards;
+        }
+
+        .emca-invite-reveal.is-open .emca-invite-body,
+        .emca-invite-reveal.is-video .emca-invite-video {
+            animation: emca-invite-fade 0.45s ease both;
+        }
+
+        @keyframes emca-invite-flap {
+            to {
+                transform: rotateX(-158deg);
+                opacity: 0.28;
+            }
+        }
+
+        @keyframes emca-invite-lift {
+            to {
+                transform: translateY(-1rem) scale(0.97);
+                opacity: 0;
+            }
+        }
+
+        @keyframes emca-invite-wax {
+            40% {
+                transform: scale(1.08);
+            }
+            to {
+                transform: scale(0.7);
+                opacity: 0;
+            }
+        }
+
+        @keyframes emca-invite-fade {
+            from {
+                opacity: 0;
+                transform: translateY(0.75rem);
+            }
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        @keyframes emca-invite-pulse {
+            0%, 100% { opacity: 0.78; }
+            50% { opacity: 1; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .emca-invite-reveal.is-opening .emca-invite-seal__flap,
+            .emca-invite-reveal.is-opening .emca-invite-seal__btn,
+            .emca-invite-reveal.is-opening .emca-invite-seal__wax,
+            .emca-invite-reveal.is-open .emca-invite-body,
+            .emca-invite-reveal.is-video .emca-invite-video,
+            .emca-invite-seal__cta {
+                animation: none;
+            }
+        }
+
+        .jp-event-kicker {
+            font-size: 0.75rem;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            font-weight: 650;
+            color: #55585e;
+            margin: 0;
+        }
+
+        .jp-event-countdown-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0.5rem;
+            text-align: center;
+        }
+
+        .jp-event-countdown-grid span {
+            display: block;
+            font-size: 1.35rem;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        .jp-event-countdown-grid small {
+            color: #55585e;
+            font-size: 0.7rem;
+        }
+
+        .jp-event-swatches {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+        }
+
+        .jp-event-swatch {
+            width: 1.35rem;
+            height: 1.35rem;
+            border-radius: 999px;
+            border: 1px solid rgba(0, 0, 0, 0.12);
+            display: inline-block;
+        }
+
+        .emca-honeypot {
+            position: absolute;
+            left: -10000px;
+            top: auto;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+        }
+
+        .emca-guest-card {
+            width: 100%;
+            max-width: 26rem;
+            margin-inline: auto;
+        }
+
         .emca-card-actions {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -336,8 +907,22 @@
             .preloader,
             .back-to-top-wrapper,
             .emca-card-actions,
+            .emca-invite-seal,
+            .emca-invite-video,
             [data-emca-region="rsvp"] {
                 display: none !important;
+            }
+
+            .emca-invite-reveal.is-sealed .emca-invite-body,
+            .emca-invite-reveal.is-video .emca-invite-body {
+                position: static !important;
+                width: auto !important;
+                height: auto !important;
+                margin: 0 !important;
+                overflow: visible !important;
+                clip: auto !important;
+                white-space: normal !important;
+                pointer-events: auto !important;
             }
 
             .wow {

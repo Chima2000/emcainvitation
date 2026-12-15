@@ -3,7 +3,11 @@
 @section('title', __('Edit :title', ['title' => $event->title]))
 @section('heading', __('Edit event'))
 @section('subheading')
-    <a href="{{ route('events.show', $event) }}">{{ __('Back to :title', ['title' => $event->title]) }}</a>
+    <span class="text-body-secondary">{{ $event->type->label() }} · {{ $event->status->label() }}</span>
+@endsection
+
+@section('actions')
+    <x-event-back :href="route('events.show', $event)" :hint="__('Back to :title', ['title' => $event->title])" />
 @endsection
 
 @php
@@ -30,6 +34,7 @@
         data-preview-dress-prefix="{{ __('Dress') }}"
         data-preview-bride-family="{{ __('Bride’s family: :name', ['name' => '__VALUE__']) }}"
         data-preview-groom-family="{{ __('Groom’s family: :name', ['name' => '__VALUE__']) }}"
+        data-preview-hosted-by="{{ __('Hosted by :names', ['names' => '__VALUE__']) }}"
         data-preview-vows="{{ __('Vows at :place', ['place' => '__VALUE__']) }}"
         data-preview-reception="{{ __('Reception at :place', ['place' => '__VALUE__']) }}"
         data-preview-reception-time="{{ __('Reception time: :time', ['time' => '__VALUE__']) }}"
@@ -60,9 +65,10 @@
                     <h2 class="h6 mb-3">{{ __('Live invitation preview') }}</h2>
                     <x-invitation-card
                         :design="$event->cardDesign()"
-                        :kicker="$previewTemplate?->category->label() ?? $event->type->label()"
+                        :kicker="$event->cardKicker()"
+                        :hosted-by="$event->cardHostedBy()"
                         :title="$event->title"
-                        :hosts="$event->hostsLabel()"
+                        :hosts="$event->cardHostsLabel()"
                         :headline="$event->cardHeadline()"
                         :when="$event->event_date->timezone(config('app.timezone'))->translatedFormat('l, j F Y, g:i A')"
                         :venue="$event->venue"
@@ -78,7 +84,7 @@
             </aside>
         </div>
     </form>
-    <form class="mt-3" method="POST" action="{{ route('events.destroy', $event) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from(__('Delete this event and its guest list?')) }})">
+    <form class="mt-3" method="POST" action="{{ route('events.destroy', $event) }}" data-emca-confirm-title="{{ __('Delete this event?') }}" data-emca-confirm-ok="{{ __('Yes, delete') }}" data-emca-confirm="{{ __('Delete this event and its guest list?') }}">
         @csrf
         @method('DELETE')
         <x-button variant="danger">{{ __('Delete event') }}</x-button>

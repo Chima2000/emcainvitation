@@ -6,6 +6,7 @@ use App\GuestGender;
 use App\Models\Event;
 use App\Models\Guest;
 use App\RsvpStatus;
+use App\Support\EventPledgeGate;
 use Illuminate\Support\Str;
 
 class IssueGuestPass
@@ -15,6 +16,8 @@ class IssueGuestPass
      */
     public function handle(Event $event, array $attributes): Guest
     {
+        $gated = EventPledgeGate::requiresPaidPledge($event);
+
         $guest = $event->guests()->make([
             'name' => $attributes['name'],
             'phone' => $attributes['phone'] ?? null,
@@ -27,8 +30,11 @@ class IssueGuestPass
             'notes' => $attributes['notes'] ?? null,
         ]);
 
+        // Opaque serial/token exist for uniqueness; the invitation card stays locked until card_issued_at.
         $guest->serial = $this->uniqueSerial();
         $guest->token = Str::random(40);
+        $guest->claim_token = $gated ? Str::random(40) : null;
+        $guest->card_issued_at = $gated ? null : now();
         $guest->save();
 
         return $guest;

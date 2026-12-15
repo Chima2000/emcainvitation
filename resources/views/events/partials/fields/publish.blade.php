@@ -1,8 +1,33 @@
 @php($isPublicChecked = $errors->getBag($errorBag)->any() ? (bool) old('is_public') : ($current?->is_public ?? false))
 @php($packages = $packages ?? collect())
+@php($checklist = \App\Support\EventPublishChecklist::items($current ?? null, old() ?: []))
 @if ($reviewStep ?? false)
-    <h3 class="h6 mb-3">{{ __('Preview, package, and submit') }}</h3>
-    <p class="small text-body">{{ __('Check the live invitation on the right. Save a draft anytime, or submit for admin verification when you are ready. Paid send features need a package and wallet balance.') }}</p>
+    <h3 class="h6 mb-3">{{ __('Review and publish') }}</h3>
+    <p class="small text-body">{{ __('Confirm the checklist, then save a draft or publish. Guests and card polish live on the event workspace after you save. Paid send features need a package and wallet balance.') }}</p>
+
+    <div class="mb-3" data-publish-checklist>
+        <h4 class="h6">{{ __('Before you publish') }}</h4>
+        <ul class="list-group list-group-flush border rounded">
+            @foreach ($checklist as $item)
+                <li class="list-group-item d-flex justify-content-between align-items-center gap-2 px-3 py-2">
+                    <span>
+                        {{ $item['label'] }}
+                        @if ($item['required'])
+                            <span class="text-body-secondary small">({{ __('required') }})</span>
+                        @endif
+                    </span>
+                    @if ($item['ready'])
+                        <span class="badge text-bg-success">{{ __('Ready') }}</span>
+                    @else
+                        <span class="badge text-bg-secondary">{{ __('Missing') }}</span>
+                    @endif
+                </li>
+            @endforeach
+        </ul>
+        @unless (\App\Support\EventPublishChecklist::requiredReady($checklist))
+            <p class="small text-body-secondary mb-0 mt-2">{{ __('Finish the required items above before publishing. You can still save a draft.') }}</p>
+        @endunless
+    </div>
 @endif
 
 @if (($reviewStep ?? false) && $packages->isNotEmpty() && ! auth()->user()->isLead())

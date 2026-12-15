@@ -69,25 +69,32 @@
 
         document.addEventListener('emca:page-load', fitCommitteeNames);
 
-        document.addEventListener('click', (event) => {
-            const button = event.target.closest('[data-committee-add-toggle]');
+        if (!window.emcaCommitteeToggleReady) {
+            window.emcaCommitteeToggleReady = true;
 
-            if (!button) {
-                return;
-            }
+            document.addEventListener('click', (event) => {
+                const button = event.target.closest('[data-committee-add-toggle]');
 
-            const panel = document.getElementById(button.getAttribute('data-committee-add-toggle'));
+                if (!button) {
+                    return;
+                }
 
-            if (!panel) {
-                return;
-            }
+                const panel = document.getElementById(button.getAttribute('data-committee-add-toggle'));
 
-            panel.hidden = !panel.hidden;
-            button.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
-            button.textContent = panel.hidden ? button.dataset.committeeAddLabel : button.dataset.committeeOpenLabel;
-        });
+                if (!panel) {
+                    return;
+                }
 
-        document.addEventListener('change', (event) => {
+                panel.hidden = !panel.hidden;
+                button.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
+                button.textContent = panel.hidden ? button.dataset.committeeAddLabel : button.dataset.committeeOpenLabel;
+            });
+        }
+
+        if (!window.emcaCommitteeLeaderReady) {
+            window.emcaCommitteeLeaderReady = true;
+
+            document.addEventListener('change', (event) => {
             const box = event.target;
 
             if (!(box instanceof HTMLInputElement) || !box.form) {
@@ -115,6 +122,7 @@
                     leader.checked = false;
                 }
             }
-        });
+            });
+        }
     </script>
 @endonce

@@ -30,10 +30,6 @@ class SignupSubscriptionController extends Controller
             return redirect()->route('register.verify');
         }
 
-        if (! $pendingHostSignup->hasProfile($request)) {
-            return redirect()->route('register.profile');
-        }
-
         $plans = SubscriptionPlan::ordered(onlyAvailable: true);
         $details = $pendingHostSignup->details($request);
         $chosenPeriod = $chosenSubscriptionPlan->period($request)?->value;

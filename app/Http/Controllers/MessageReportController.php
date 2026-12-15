@@ -27,7 +27,7 @@ class MessageReportController extends Controller
 
         return view('messages.index', [
             'messages' => (clone $filtered)
-                ->with(['guest:id,name,phone', 'event:id,title'])
+                ->with(['guest:id,name,phone', 'event:id,public_id,title'])
                 ->latest()
                 ->paginate(25)
                 ->withQueryString(),

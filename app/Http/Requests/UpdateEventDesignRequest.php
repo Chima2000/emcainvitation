@@ -9,6 +9,7 @@ use App\Http\Requests\Concerns\AuthorizesOwnedEvent;
 use App\Models\Event;
 use App\Models\InvitationTemplate;
 use App\Support\CardTextSlots;
+use App\Support\EventContentModerator;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Query\Builder;
@@ -38,10 +39,12 @@ class UpdateEventDesignRequest extends FormRequest
                 ? trim($organizationName)
                 : (string) $this->user()?->name,
             'host_name_is_organization' => $usesOrganizationName,
+            'show_hosted_by' => $this->boolean('show_hosted_by'),
             'partner_name' => $this->filled('partner_name') ? $this->input('partner_name') : null,
             'kicker' => $this->filled('kicker') ? $this->input('kicker') : null,
             'invitation_template_id' => $this->filled('invitation_template_id') ? $this->input('invitation_template_id') : null,
             'headline' => $this->filled('headline') ? $this->input('headline') : null,
+            'hosts_line' => $this->filled('hosts_line') ? $this->input('hosts_line') : null,
             'invite_line' => $this->filled('invite_line') ? $this->input('invite_line') : null,
             'guest_title_line' => $this->filled('guest_title_line') ? $this->input('guest_title_line') : null,
             'message' => $this->filled('message') ? $this->input('message') : null,
@@ -74,6 +77,7 @@ class UpdateEventDesignRequest extends FormRequest
             'intent' => ['nullable', Rule::in(['draft', 'submit'])],
             'host_name' => ['required', 'string', 'max:120'],
             'host_name_is_organization' => ['required', 'boolean'],
+            'show_hosted_by' => ['boolean'],
             'organization_name' => ['nullable', 'required_if_accepted:host_name_is_organization', 'string', 'max:120'],
             'partner_name' => ['nullable', 'string', 'max:120'],
             'kicker' => ['nullable', 'string', 'max:80'],
@@ -84,8 +88,13 @@ class UpdateEventDesignRequest extends FormRequest
             'enabled_modules.messages' => ['sometimes', 'boolean'],
             'enabled_modules.pledges' => ['sometimes', 'boolean'],
             'enabled_modules.budget' => ['sometimes', 'boolean'],
+            'enabled_modules.seating' => ['sometimes', 'boolean'],
+            'enabled_modules.guest_gala' => ['sometimes', 'boolean'],
+            'enabled_modules.guestbook' => ['sometimes', 'boolean'],
+            'enabled_modules.gift_registry' => ['sometimes', 'boolean'],
             'enabled_modules.tasks' => ['sometimes', 'boolean'],
             'enabled_modules.vendors' => ['sometimes', 'boolean'],
+            'hosts_line' => ['nullable', 'string', 'max:255'],
             'invite_line' => ['nullable', 'string', 'max:255'],
             'guest_title_line' => ['nullable', 'string', 'max:160'],
             'message' => ['nullable', 'string', 'max:2000'],
@@ -130,6 +139,8 @@ class UpdateEventDesignRequest extends FormRequest
             'hide_template_background' => ['sometimes', 'boolean'],
             'portrait' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'remove_portrait' => ['sometimes', 'boolean'],
+            'intro_video' => ['nullable', 'file', 'mimetypes:video/mp4,video/webm,video/quicktime', 'max:20480'],
+            'remove_intro_video' => ['sometimes', 'boolean'],
             'text_slots' => ['nullable', 'array'],
         ];
     }
@@ -145,6 +156,7 @@ class UpdateEventDesignRequest extends FormRequest
             'accent' => __('Accent colour'),
             'background' => __('Background picture'),
             'portrait' => __('Your photo'),
+            'intro_video' => __('Intro video'),
             'text_slots' => __('Text positions'),
         ];
     }
@@ -163,23 +175,33 @@ class UpdateEventDesignRequest extends FormRequest
                 $templateId = $this->input('invitation_template_id');
                 $template = $templateId ? InvitationTemplate::query()->find($templateId) : null;
 
-                if (! $template instanceof InvitationTemplate) {
+                if ($template instanceof InvitationTemplate) {
+                    if ($this->user()?->isLead() && $template->host_only) {
+                        $validator->errors()->add(
+                            'invitation_template_id',
+                            __('This template is for hosts. Choose another, or become a host.'),
+                        );
+                    }
+
+                    if ($template->user_id && (int) $template->user_id !== (int) $this->user()?->id) {
+                        $validator->errors()->add(
+                            'invitation_template_id',
+                            __('That card belongs to another host.'),
+                        );
+                    }
+                }
+
+                if ($validator->errors()->isNotEmpty()) {
                     return;
                 }
 
-                if ($this->user()?->isLead() && $template->host_only) {
-                    $validator->errors()->add(
-                        'invitation_template_id',
-                        __('This template is for hosts. Choose another, or become a host.'),
-                    );
-                }
-
-                if ($template->user_id && (int) $template->user_id !== (int) $this->user()?->id) {
-                    $validator->errors()->add(
-                        'invitation_template_id',
-                        __('That card belongs to another host.'),
-                    );
-                }
+                $event = $this->route('event');
+                app(EventContentModerator::class)->validateSubmit(
+                    $validator,
+                    $this->all(),
+                    $this->user(),
+                    $event instanceof Event ? $event : null,
+                );
             },
         ];
     }

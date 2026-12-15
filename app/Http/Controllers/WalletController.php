@@ -25,7 +25,7 @@ class WalletController extends Controller
             'methods' => PaymentMethod::cases(),
             'topUps' => $user->topUpRequests()->latest()->limit(6)->get(),
             'pendingAmount' => (int) $user->topUpRequests()->where('status', TopUpStatus::Pending)->whereNull('subscription_period')->sum('amount'),
-            'transactions' => $user->walletTransactions()->with('event:id,title')->latest()->paginate(15)->withQueryString(),
+            'transactions' => $user->walletTransactions()->with('event:id,public_id,title')->latest()->paginate(15)->withQueryString(),
             'spentThisMonth' => (int) -$user->walletTransactions()
                 ->whereIn('type', WalletEntryType::revenueTypes())
                 ->where('created_at', '>=', now()->startOfMonth())

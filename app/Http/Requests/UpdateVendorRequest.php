@@ -7,6 +7,7 @@ use App\VendorStatus;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class UpdateVendorRequest extends StoreVendorRequest
 {
@@ -51,7 +52,14 @@ class UpdateVendorRequest extends StoreVendorRequest
         $vendor = $this->route('vendor');
 
         if ($vendor instanceof Vendor && ! $this->isStatusChange()) {
-            session()->flash('vendor_edit', $vendor->getKey());
+            session()->flash('vendor_edit', $vendor->getRouteKey());
+
+            throw (new ValidationException($validator))
+                ->errorBag($this->errorBag)
+                ->redirectTo(route('events.vendors.index', [
+                    'event' => $this->route('event'),
+                    'edit' => $vendor->getRouteKey(),
+                ]));
         }
 
         parent::failedValidation($validator);

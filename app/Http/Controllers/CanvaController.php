@@ -12,6 +12,7 @@ use App\Models\InvitationTemplate;
 use App\Models\User;
 use App\Support\CanvaClient;
 use App\Support\CanvaJwt;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -24,6 +25,20 @@ class CanvaController extends Controller
     use ManagesOwnedEvent;
 
     public const string OAuthCachePrefix = 'canva.oauth.';
+
+    public function returned(Request $request): View|RedirectResponse
+    {
+        $next = $this->safeReturnTo($request->query('next'));
+
+        if ($next === null) {
+            return redirect()->to($this->appUrl('/'));
+        }
+
+        return view('canva.returned', [
+            'nextUrl' => $this->appUrl($next),
+            'status' => $request->session()->get('status'),
+        ]);
+    }
 
     public function connect(Request $request, CanvaClient $canva): RedirectResponse
     {
@@ -292,18 +307,20 @@ class CanvaController extends Controller
 
         $import->intoEvent($user, $event, $designId);
 
-        return redirect()
-            ->to($this->appUrl(route('events.design.edit', $event, absolute: false)))
-            ->with('status', __('Your Canva card is on this invitation now.'));
+        return $this->returnFromPopup(
+            route('events.design.edit', $event, absolute: false),
+            __('Your Canva card is on this invitation now.'),
+        );
     }
 
     private function finishLibrary(ImportCanvaDesign $import, User $user, string $designId): RedirectResponse
     {
         $import->intoLibrary($user, $designId);
 
-        return redirect()
-            ->to($this->appUrl(route('template-library.index', absolute: false)))
-            ->with('status', __('Your Canva card is ready. Open an event design page and it can use this artwork, or start a new event.'));
+        return $this->returnFromPopup(
+            route('template-library.index', absolute: false),
+            __('Your Canva card is ready. Open an event design page and it can use this artwork, or start a new event.'),
+        );
     }
 
     /**
@@ -318,9 +335,10 @@ class CanvaController extends Controller
         $path = $import->intoTemplate($user, $template, $designId);
 
         if ($template instanceof InvitationTemplate) {
-            return redirect()
-                ->to($this->appUrl(route('admin.templates.index', absolute: false)))
-                ->with('status', __('The Canva artwork was saved on :name.', ['name' => $template->name]));
+            return $this->returnFromPopup(
+                route('admin.templates.index', absolute: false),
+                __('The Canva artwork was saved on :name.', ['name' => $template->name]),
+            );
         }
 
         Cache::put('canva.pending_template.'.$user->id, [
@@ -328,9 +346,17 @@ class CanvaController extends Controller
             'design_id' => $designId,
         ], now()->addHour());
 
+        return $this->returnFromPopup(
+            route('admin.templates.canva.create', absolute: false),
+            __('Artwork is ready. Review it, then save it as a card template.'),
+        );
+    }
+
+    private function returnFromPopup(string $nextPath, string $status): RedirectResponse
+    {
         return redirect()
-            ->to($this->appUrl(route('admin.templates.canva.create', absolute: false)))
-            ->with('status', __('Artwork is ready. Review it, then save it as a card template.'));
+            ->to($this->appUrl(route('canva.returned', ['next' => $nextPath], absolute: false)))
+            ->with('status', $status);
     }
 
     /**

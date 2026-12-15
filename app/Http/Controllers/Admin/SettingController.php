@@ -32,6 +32,7 @@ class SettingController extends Controller
             'codeLifetime' => SystemSettings::codeLifetimeMinutes(),
             'registrationMessage' => SystemSettings::registrationCodeMessage(),
             'passwordResetMessage' => SystemSettings::passwordResetCodeMessage(),
+            'hostOnboardMessage' => SystemSettings::hostOnboardMessage(),
             'adminPhone' => auth()->user()->localPhone(),
         ]);
     }
@@ -48,6 +49,7 @@ class SettingController extends Controller
             'code_lifetime' => (int) $request->validated('code_lifetime'),
             'registration_message' => $request->validated('registration_message'),
             'password_reset_message' => $request->validated('password_reset_message'),
+            'host_onboard_message' => $request->validated('host_onboard_message'),
         ]);
 
         return redirect()

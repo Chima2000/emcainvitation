@@ -2,6 +2,7 @@
     'name',
     'id' => null,
     'strength' => false,
+    'bag' => 'default',
 ])
 
 @php
@@ -13,7 +14,7 @@
         type="password"
         name="{{ $name }}"
         id="{{ $fieldId }}"
-        {{ $attributes->merge(['class' => 'form-control jumuika-password-input'.($errors->has($name) ? ' is-invalid' : '')]) }}
+        {{ $attributes->except('bag')->merge(['class' => 'form-control jumuika-password-input'.($errors->getBag($bag)->has($name) ? ' is-invalid' : '')]) }}
         @if ($strength) data-password-strength-input @endif
     >
     <button

@@ -19,14 +19,31 @@ class InvitationController extends Controller
             $guest->forceFill(['opened_at' => now()])->save();
         }
 
+        $event = $guest->event;
+        $wishes = $event->moduleEnabled('guestbook')
+            ? $event->wishes()->with(['guest:id,name'])->latest()->limit(20)->get()
+            : collect();
+        $giftItems = $event->moduleEnabled('gift_registry')
+            ? $event->giftRegistryItems()->with('claims')->orderBy('sort_order')->orderBy('id')->get()
+            : collect();
+
         return view('invitations.show', [
             'guest' => $guest,
-            'event' => $guest->event,
+            'event' => $event,
+            'wishes' => $wishes,
+            'giftItems' => $giftItems,
         ]);
     }
 
     public function rsvp(RsvpRequest $request, string $token): RedirectResponse
     {
+        // Honeypot: pretend success so bots cannot probe tokens.
+        if (filled($request->input('website'))) {
+            return redirect()
+                ->route('invitations.show', $token)
+                ->with('status', __('Your reply has been saved. The host can see it now.'));
+        }
+
         $guest = $this->guest($token);
         $guest->load('event');
         $event = $guest->event;
@@ -76,6 +93,14 @@ class InvitationController extends Controller
 
         if ($status === RsvpStatus::Attending) {
             $guest->party_size = $partySize;
+
+            if ($event->meal_preferences_enabled) {
+                $guest->meal_preference = $request->filled('meal_preference')
+                    ? $request->string('meal_preference')->trim()->toString()
+                    : null;
+            }
+        } else {
+            $guest->meal_preference = null;
         }
 
         $guest->save();
@@ -87,6 +112,11 @@ class InvitationController extends Controller
 
     private function guest(string $token): Guest
     {
-        return Guest::query()->where('token', $token)->firstOrFail();
+        $guest = Guest::query()->where('token', $token)->firstOrFail();
+
+        abort_unless($guest->event?->acceptsPublicInvites() ?? false, 404);
+        abort_unless($guest->invitationIsPublic(), 404);
+
+        return $guest;
     }
 }

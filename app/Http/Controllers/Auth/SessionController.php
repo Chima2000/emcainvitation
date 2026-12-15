@@ -29,6 +29,7 @@ class SessionController extends Controller
     {
         $request->authenticate();
         $request->session()->regenerate();
+        $request->session()->flash('status', __('Successfully logged in.'));
 
         $user = $request->user();
 
@@ -38,15 +39,15 @@ class SessionController extends Controller
             return redirect()->intended(route('admin.dashboard'));
         }
 
-        if ($user?->isLead() || $user?->hasCompletedProfile()) {
-            if ($request->session()->pull(self::OpenTemplatesAfterAuth)) {
-                return redirect()->route('template-library.index');
-            }
-
-            return redirect()->route('dashboard');
+        if ($user?->mustChangePassword()) {
+            return redirect()->route('profile.edit');
         }
 
-        return redirect()->route('profile.edit');
+        if ($request->session()->pull(self::OpenTemplatesAfterAuth)) {
+            return redirect()->route('template-library.index');
+        }
+
+        return redirect()->route('dashboard');
     }
 
     public function destroy(Request $request): RedirectResponse

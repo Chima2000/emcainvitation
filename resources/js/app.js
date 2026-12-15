@@ -1,12 +1,7 @@
 import jsQR from 'jsqr';
-import Swal from 'sweetalert2';
+import './emca-swal';
 import { bindCardSlotInteractions } from './card-slots';
-
-window.emcaSwal = Swal;
-window.emcaAlert = (options) => Swal.fire({
-    confirmButtonText: 'OK',
-    ...options,
-});
+import { setupLivePreviews } from './live-card-preview';
 
 window.emcaBindCardSlotInteractions = bindCardSlotInteractions;
 
@@ -18,7 +13,7 @@ const setupEventCreationForms = () => {
 
         form.dataset.eventFormReady = '1';
 
-        const organizationToggle = form.querySelector('[data-organization-host-toggle]');
+        const organizationToggle = form.querySelector('input[data-organization-host-toggle]');
         const organizationPanel = form.querySelector('[data-organization-host-panel]');
         const organizationInput = organizationPanel?.querySelector('[name="organization_name"]');
         const colorList = form.querySelector('[data-dress-code-color-list]');
@@ -64,26 +59,32 @@ const setupEventCreationForms = () => {
         const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
         const round = (value) => Math.round(value * 2) / 2;
 
-        const readValue = (name) => form.querySelector(`[name="${name}"]`)?.value.trim() || '';
+        const readValue = (name) => {
+            const field = form.querySelector(`[name="${name}"]`);
+
+            return field && !field.disabled ? field.value.trim() : '';
+        };
         const categoryWording = form.dataset.categoryWording ? JSON.parse(form.dataset.categoryWording) : {};
         const placeholderCopy = {
             title: form.dataset.previewPlaceholderTitle || 'Event title',
             when: form.dataset.previewPlaceholderWhen || 'Your date and time',
             venue: form.dataset.previewPlaceholderVenue || 'Your venue',
-            message: form.dataset.previewPlaceholderMessage || 'Message on the card',
             guest: form.dataset.previewPlaceholderGuest || "A guest's name",
             hosts: form.dataset.previewPlaceholderHosts || 'Your names here',
-            invite_line: form.dataset.previewPlaceholderInvite || 'Familia ya … wanayofuraha kukualika',
-            guest_title_line: form.dataset.previewPlaceholderGuestTitles || 'NDG / BW&BI / MWL / DR / MCH',
-            closing_line: form.dataset.previewPlaceholderClosing || 'Kufika kwako ndio mafanikio ya sherehe hii.',
-            contact_line: form.dataset.previewPlaceholderContact || 'Mawasiliano: 07XX XXX XXX',
+            // Lines the host writes: the category example shows faded until they type their own words.
             kicker: form.dataset.previewPlaceholderKicker || '',
-            headline: form.dataset.previewPlaceholderHeadline || '',
+            invite_line: '',
+            guest_title_line: '',
+            message: '',
+            headline: '',
+            closing_line: '',
+            contact_line: '',
             dress_code: form.dataset.previewPlaceholderDress || '',
         };
         const wordingInputMap = {
             title: 'title',
             kicker: 'kicker',
+            hosts_line: 'hosts_line',
             headline: 'headline',
             invite_line: 'invite_line',
             guest_title_line: 'guest_title_line',
@@ -92,6 +93,18 @@ const setupEventCreationForms = () => {
             contact_line: 'contact_line',
             venue: 'venue',
             dress_code: 'dress_code',
+        };
+        const resolvePreviewHosts = () => {
+            const typed = readValue('hosts_line');
+
+            if (typed || form.querySelector('[name="show_hosted_by"]')?.checked) {
+                return typed;
+            }
+
+            // Same as the saved card: without a "who is inviting" line or a Hosted by credit, the host is printed here.
+            const organizer = organizationToggle?.checked ? readValue('organization_name') : readValue('host_name');
+
+            return [organizer, readValue('partner_name')].filter(Boolean).join(' & ');
         };
         const applyCategoryWording = () => {
             const slug = form.querySelector('[name="type"]')?.value;
@@ -111,18 +124,13 @@ const setupEventCreationForms = () => {
 
             placeholderCopy.title = wording.title || placeholderCopy.title;
             placeholderCopy.venue = wording.venue || placeholderCopy.venue;
-            placeholderCopy.message = wording.message || placeholderCopy.message;
-            placeholderCopy.invite_line = wording.invite_line || placeholderCopy.invite_line;
-            placeholderCopy.guest_title_line = wording.guest_title_line || placeholderCopy.guest_title_line;
-            placeholderCopy.closing_line = wording.closing_line || placeholderCopy.closing_line;
-            placeholderCopy.contact_line = wording.contact_line || placeholderCopy.contact_line;
             placeholderCopy.kicker = wording.kicker || placeholderCopy.kicker;
-            placeholderCopy.headline = wording.headline || placeholderCopy.headline;
             placeholderCopy.dress_code = wording.dress_code || placeholderCopy.dress_code;
+            placeholderCopy.hosts = wording.hosts_line || placeholderCopy.hosts;
 
-            if (wording.headline) {
-                form.dataset.previewInviteHeadline = wording.headline;
-            }
+            ['invite_line', 'guest_title_line', 'message', 'headline', 'closing_line', 'contact_line'].forEach((key) => {
+                placeholderCopy[key] = wording[key] || '';
+            });
         };
         const usesPlaceholders = previewCard?.dataset.previewPlaceholders === '1';
         const setCardText = (name, value, hideWhenEmpty = false) => {
@@ -330,9 +338,6 @@ const setupEventCreationForms = () => {
 
             applySlotStyles();
 
-            const usesOrganizationName = Boolean(organizationToggle?.checked);
-            const host = usesOrganizationName ? readValue('organization_name') : readValue('host_name');
-            const partner = readValue('partner_name');
             const dateValue = readValue('event_date');
             const eventDate = dateValue ? new Date(dateValue) : null;
             const formattedDate = eventDate && !Number.isNaN(eventDate.getTime())
@@ -345,7 +350,7 @@ const setupEventCreationForms = () => {
                     minute: '2-digit',
                 }).format(eventDate)
                 : '';
-            const headline = readValue('headline') || design?.headline || form.dataset.previewInviteHeadline || placeholderCopy.headline;
+            const headline = readValue('headline') || design?.headline || '';
             const message = readValue('message') || design?.message || '';
             const dressCode = readValue('dress_code');
             const weddingLine = (name, pattern) => {
@@ -354,17 +359,38 @@ const setupEventCreationForms = () => {
                 return value && pattern ? pattern.replace('__VALUE__', value) : '';
             };
 
-            setCardText('kicker', readValue('kicker') || design?.kicker || selectedTypeLabel || placeholderCopy.kicker);
+            setCardText('kicker', readValue('kicker'), true);
             setCardText('title', readValue('title'), true);
-            setCardText('hosts', `${host}${partner ? ` & ${partner}` : ''}`, true);
+
+            const titleField = previewCard?.querySelector('[data-card-field="title"]');
+
+            if (titleField && (! previewCard.classList.contains('jp-card--scene') || previewCard.classList.contains('jp-card--placed'))) {
+                titleField.hidden = true;
+            }
+            setCardText('hosts', resolvePreviewHosts(), true);
             setCardText('invite_line', readValue('invite_line'), true);
             setCardText('guest_title_line', readValue('guest_title_line'), true);
-            setCardText('headline', headline);
+            setCardText('headline', headline, true);
             setCardText('when', formattedDate, true);
             setCardText('venue', readValue('venue'), true);
             setCardText('message', message, true);
             setCardText('closing_line', readValue('closing_line'), true);
             setCardText('contact_line', readValue('contact_line'), true);
+
+            const hostedByField = previewCard.querySelector('[data-card-field="hosted_by"]');
+
+            if (hostedByField) {
+                const hostedByOn = Boolean(form.querySelector('[name="show_hosted_by"]')?.checked);
+                const organizer = organizationToggle?.checked ? readValue('organization_name') : readValue('host_name');
+                const hostedNames = [organizer, readValue('partner_name')].filter(Boolean).join(' & ');
+                const alreadyPrinted = hostedNames.toLowerCase() === resolvePreviewHosts().toLowerCase();
+                const showHostedBy = hostedByOn && hostedNames !== '' && ! alreadyPrinted;
+
+                hostedByField.textContent = showHostedBy
+                    ? (form.dataset.previewHostedBy || 'Hosted by __VALUE__').replace('__VALUE__', hostedNames)
+                    : '';
+                hostedByField.hidden = ! showHostedBy;
+            }
 
             const linesHost = previewCard.querySelector('[data-card-lines]');
 
@@ -373,17 +399,20 @@ const setupEventCreationForms = () => {
                 const lines = [];
 
                 if (type === 'wedding') {
+                    // Skip names the card already prints in the hosts, headline or title lines.
+                    const printed = [resolvePreviewHosts(), readValue('headline'), readValue('guest_title_line')]
+                        .join(' ')
+                        .toLowerCase();
+                    const unprinted = (value) => value && ! printed.includes(value.toLowerCase());
                     const couple = [readValue('bride_name'), readValue('groom_name')].filter(Boolean).join(' & ');
 
-                    if (couple) {
+                    if (unprinted(couple)) {
                         lines.push(couple);
                     }
 
                     [
-                        weddingLine('bride_family', form.dataset.previewBrideFamily),
-                        weddingLine('groom_family', form.dataset.previewGroomFamily),
-                        weddingLine('ceremony_place', form.dataset.previewVows),
-                        weddingLine('arrive_by', form.dataset.previewArrive),
+                        unprinted(readValue('bride_family')) ? weddingLine('bride_family', form.dataset.previewBrideFamily) : '',
+                        unprinted(readValue('groom_family')) ? weddingLine('groom_family', form.dataset.previewGroomFamily) : '',
                     ].filter(Boolean).forEach((line) => lines.push(line));
                 }
 
@@ -540,12 +569,44 @@ const setupEventCreationForms = () => {
 
             openTemplateMenu(query);
         });
-        templateMenu?.addEventListener('change', (event) => {
+        const templateChangeMessage = templatePicker?.dataset.templateChangeConfirm || '';
+        const slotsDifferFromTemplate = (templateId = lastTemplateId) => {
+            if (! canPlace) {
+                return false;
+            }
+
+            const template = previewTemplates[templateId] || {};
+            const baseline = JSON.stringify({ ...slotDefaults, ...(template.textSlots || {}) });
+            const current = JSON.stringify({ ...slotDefaults, ...slots });
+
+            return baseline !== current;
+        };
+
+        templateMenu?.addEventListener('change', async (event) => {
+            const input = event.target instanceof HTMLInputElement ? event.target : null;
             const choice = event.target.closest('[data-template-choice], [data-template-none]');
             const label = choice?.querySelector('span')?.textContent.trim() ?? '';
+            const nextId = input?.value ?? '';
+
+            if (templateChangeMessage && slotsDifferFromTemplate(lastTemplateId) && nextId !== lastTemplateId) {
+                // Hold the change back from the form's own listeners until the host has answered.
+                event.stopPropagation();
+
+                if (! await window.emcaConfirm({ text: templateChangeMessage })) {
+                    const previous = form.querySelector(`[name="invitation_template_id"][value="${lastTemplateId}"]`);
+
+                    if (previous instanceof HTMLInputElement) {
+                        previous.checked = true;
+                    } else if (input) {
+                        input.checked = false;
+                    }
+
+                    return;
+                }
+            }
 
             if (templateSearch) {
-                templateSearch.value = event.target.value === '' ? '' : label;
+                templateSearch.value = nextId === '' ? '' : label;
             }
 
             closeTemplateMenu();
@@ -598,7 +659,9 @@ const setupEventCreationForms = () => {
             applySlotStyles();
         }
 
-        form.addEventListener('input', updatePreview);
+        form.addEventListener('input', () => {
+            updatePreview();
+        });
         form.addEventListener('change', (event) => {
             if (event.target?.matches?.('[name="type"]') || event.target?.closest?.('[data-preview-input="type"]')) {
                 applyCategoryWording();
@@ -808,6 +871,38 @@ const setupGuestRows = () => {
     });
 };
 
+const setupGuestListToggles = () => {
+    if (window.emcaGuestListReady) {
+        return;
+    }
+
+    window.emcaGuestListReady = true;
+
+    document.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-guest-list-toggle]');
+
+        if (!button) {
+            return;
+        }
+
+        const list = document.getElementById(button.getAttribute('aria-controls'));
+
+        if (!list) {
+            return;
+        }
+
+        list.hidden = !list.hidden;
+        const open = !list.hidden;
+        button.setAttribute('aria-expanded', open ? 'true' : 'false');
+
+        const label = button.querySelector('[data-guest-list-label]');
+
+        if (label) {
+            label.textContent = open ? button.dataset.guestListHide : button.dataset.guestListShow;
+        }
+    });
+};
+
 const setupSubscriptionForms = () => {
     document.querySelectorAll('[data-subscription-form]').forEach((form) => {
         if (form.dataset.subscriptionFormReady === '1') {
@@ -929,26 +1024,6 @@ const setupOtpFields = () => {
     });
 };
 
-const setupEmcaSwal = () => {
-    document.querySelectorAll('[data-emca-swal]').forEach((node) => {
-        if (node.dataset.emcaSwalFired === '1') {
-            return;
-        }
-
-        node.dataset.emcaSwalFired = '1';
-
-        const text = node.textContent.trim();
-
-        node.hidden = true;
-
-        window.emcaAlert({
-            icon: node.dataset.emcaSwalIcon || 'info',
-            title: node.dataset.emcaSwalTitle || undefined,
-            text: text === '' ? undefined : text,
-        });
-    });
-};
-
 const setupRegistrationCopy = () => {
     document.querySelectorAll('[data-copy-registration-url]').forEach((button) => {
         if (button.dataset.copyReady === '1') {
@@ -996,6 +1071,168 @@ const setupTemplateHoverPreview = () => {
         preview.setAttribute('aria-hidden', 'true');
     };
 
+    const placePreview = (preview, event) => {
+        const offset = 18;
+        const margin = 12;
+        const width = preview.offsetWidth;
+        const height = preview.offsetHeight;
+        let left = event.clientX + offset;
+        let top = event.clientY + offset;
+
+        if (left + width > window.innerWidth - margin) {
+            left = Math.max(margin, event.clientX - offset - width);
+        }
+
+        if (top + height > window.innerHeight - margin) {
+            top = Math.max(margin, window.innerHeight - margin - height);
+        }
+
+        preview.style.left = `${left}px`;
+        preview.style.top = `${top}px`;
+    };
+
+    /**
+     * Paint the hovered template onto a copy of the live preview card so the
+     * host sees the real artwork, fonts, photo and text positions.
+     */
+    const renderTemplateCard = (preview, holder, choice, design) => {
+        const form = choice.closest('form');
+        // The New event modal and the Edit invitation page each have one live card.
+        const live = form?.querySelector('[data-preview-card], [data-designer-preview]');
+
+        if (!live) {
+            return false;
+        }
+
+        const width = live.offsetWidth || 360;
+        const height = live.offsetHeight || 560;
+        const scale = Math.min(1, 220 / width);
+        const clone = live.cloneNode(true);
+        const photo = clone.querySelector('[data-card-photo]');
+        const canPlace = Boolean(form.querySelector('[data-create-slots], [data-designer-slots]'));
+        let slotDefaults = {};
+
+        try {
+            slotDefaults = form.dataset.previewSlotDefaults ? JSON.parse(form.dataset.previewSlotDefaults) : {};
+        } catch (error) {
+            slotDefaults = {};
+        }
+
+        // The copy must never be picked up by the form's own preview logic.
+        ['data-preview-card', 'data-designer-preview', 'data-preview-placeholders'].forEach((attribute) => clone.removeAttribute(attribute));
+        clone.querySelectorAll('[data-card-field], [data-card-photo], [data-card-lines]').forEach((node) => {
+            ['data-card-field', 'data-card-photo', 'data-card-lines'].forEach((attribute) => node.removeAttribute(attribute));
+        });
+        clone.querySelectorAll('.jp-card__slot-resize').forEach((node) => node.remove());
+        clone.querySelectorAll('.is-active').forEach((node) => node.classList.remove('is-active'));
+        clone.classList.remove('is-editing');
+        clone.setAttribute('aria-hidden', 'true');
+
+        ['classic', 'elegant', 'modern', 'minimal'].forEach((layout) => {
+            clone.classList.toggle(`jp-card--${layout}`, design.layout === layout);
+        });
+        clone.style.setProperty('--jp-paper', design.paper);
+        clone.style.setProperty('--jp-ink', design.ink);
+        clone.style.setProperty('--jp-accent', design.accent);
+        clone.style.setProperty('--jp-font', design.fontFamily);
+        clone.style.setProperty('--jp-bg', design.backgroundUrl
+            ? `url("${encodeURI(design.backgroundUrl).replaceAll('"', '%22')}")`
+            : 'none');
+
+        const showPhoto = Boolean(design.portraitSlot && design.portraitUrl);
+        clone.classList.toggle('jp-card--has-photo', showPhoto);
+
+        if (photo) {
+            photo.hidden = !showPhoto;
+            photo.classList.remove('jp-card__photo--arch', 'jp-card__photo--circle', 'jp-card__photo--frame');
+            photo.classList.add(`jp-card__photo--${design.portraitSlot?.shape || 'frame'}`);
+            ['top', 'left', 'width', 'height', 'radius', 'clip'].forEach((key) => {
+                const value = design.portraitSlot?.box?.[key];
+
+                if (value) {
+                    photo.style.setProperty(`--photo-${key}`, value);
+                } else {
+                    photo.style.removeProperty(`--photo-${key}`);
+                }
+            });
+
+            if (design.portraitSlot?.box?.copy) {
+                clone.style.setProperty('--photo-copy', design.portraitSlot.box.copy);
+            } else {
+                clone.style.removeProperty('--photo-copy');
+            }
+
+            if (showPhoto) {
+                photo.src = design.portraitUrl;
+            }
+        }
+
+        const placedSlots = canPlace
+            ? { ...slotDefaults, ...(design.textSlots || {}) }
+            : (design.textSlots || null);
+        const placed = Boolean(placedSlots && Object.keys(placedSlots).length);
+
+        [...clone.classList].filter((cls) => cls === 'jp-card--scene' || cls.startsWith('jp-card--scene-')).forEach((cls) => clone.classList.remove(cls));
+
+        if (design.scene && !placed) {
+            clone.classList.add('jp-card--scene', `jp-card--scene-${design.scene}`);
+        }
+
+        clone.classList.toggle('jp-card--placed', placed);
+        clone.querySelectorAll('[data-card-slot]').forEach((node) => {
+            ['top', 'left', 'width', 'height', 'textAlign'].forEach((property) => node.style.removeProperty(property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)));
+
+            const slot = placed ? placedSlots[node.dataset.cardSlot] : null;
+
+            if (!slot) {
+                return;
+            }
+
+            node.style.top = `${slot.top}%`;
+            node.style.left = `${slot.left}%`;
+            node.style.width = `${slot.width}%`;
+            node.style.textAlign = slot.align;
+
+            if (typeof slot.height === 'number') {
+                node.style.height = `${slot.height}%`;
+            }
+        });
+
+        // Wording that comes from the template itself, unless the host typed their own.
+        [['headline', design.headline], ['message', design.message]].forEach(([field, text]) => {
+            const typed = form.querySelector(`[name="${field}"]`)?.value.trim();
+            const target = clone.querySelector(`.jp-card__${field}`);
+
+            if (target && !typed && text) {
+                target.textContent = text;
+                target.classList.remove('jp-card__is-placeholder');
+                target.hidden = false;
+            }
+        });
+
+        const title = clone.querySelector('.jp-card__title');
+
+        if (title) {
+            title.hidden = !(clone.classList.contains('jp-card--scene') && !placed) || title.textContent.trim() === '';
+        }
+
+        clone.style.width = `${width}px`;
+        clone.style.height = `${height}px`;
+        clone.style.minHeight = `${height}px`;
+        clone.style.margin = '0';
+        clone.style.transform = `scale(${scale})`;
+        clone.style.transformOrigin = 'top left';
+
+        holder.removeAttribute('style');
+        holder.classList.add('is-live');
+        holder.style.width = `${width * scale}px`;
+        holder.style.height = `${height * scale}px`;
+        holder.replaceChildren(clone);
+        preview.style.width = `${width * scale + 16}px`;
+
+        return true;
+    };
+
     const showPreview = (choice, event) => {
         const preview = findPreview(choice);
 
@@ -1018,23 +1255,31 @@ const setupTemplateHoverPreview = () => {
         const label = choice.querySelector('span')?.childNodes[0]?.textContent?.trim()
             || choice.querySelector('span')?.textContent?.trim()
             || '';
+        const choiceKey = choice.dataset.templateId || label;
 
-        if (card) {
-            card.style.background = design.paper || '#fff8f4';
-            card.style.color = design.ink || '#1c1c1c';
-            card.style.borderColor = design.accent || 'rgba(15, 23, 42, 0.12)';
-            card.textContent = label;
+        if (card && (preview.dataset.shownFor !== choiceKey || preview.hidden)) {
+            // Prefer the real card (with the host's own words); fall back to a colour swatch.
+            if (!renderTemplateCard(preview, card, choice, design)) {
+                preview.style.width = '';
+                card.classList.remove('is-live');
+                card.removeAttribute('style');
+                card.replaceChildren();
+                card.style.background = design.paper || '#fff8f4';
+                card.style.color = design.ink || '#1c1c1c';
+                card.style.borderColor = design.accent || 'rgba(15, 23, 42, 0.12)';
+                card.textContent = label;
+            }
+
+            preview.dataset.shownFor = choiceKey;
         }
 
         if (name) {
             name.textContent = label;
         }
 
-        const offset = 18;
-        preview.style.left = `${event.clientX + offset}px`;
-        preview.style.top = `${event.clientY + offset}px`;
         preview.hidden = false;
         preview.removeAttribute('aria-hidden');
+        placePreview(preview, event);
     };
 
     document.addEventListener('mouseover', (event) => {
@@ -1060,9 +1305,7 @@ const setupTemplateHoverPreview = () => {
             return;
         }
 
-        const offset = 18;
-        preview.style.left = `${event.clientX + offset}px`;
-        preview.style.top = `${event.clientY + offset}px`;
+        placePreview(preview, event);
     });
 
     document.addEventListener('mouseout', (event) => {
@@ -1080,11 +1323,12 @@ const initPage = () => {
     settleDoorResult();
     setupDoorArrivals();
     setupGuestRows();
+    setupGuestListToggles();
     setupEventCreationForms();
     setupOtpFields();
     setupSubscriptionForms();
-    setupEmcaSwal();
     setupTemplateHoverPreview();
+    setupLivePreviews();
     setupRegistrationCopy();
 
     document.querySelectorAll('[data-qr]').forEach((node) => {
@@ -1166,6 +1410,19 @@ const initPage = () => {
                     }
                 };
 
+                const savedLabel = form.querySelector('[data-event-draft-saved]');
+                let savedTimer = 0;
+
+                const markDraftSaved = () => {
+                    if (! savedLabel) {
+                        return;
+                    }
+
+                    const now = new Date();
+                    const stamp = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    savedLabel.textContent = `${savedLabel.dataset.savedPrefix || 'Saved'} ${stamp}`;
+                };
+
                 const writeDraft = () => {
                     const values = {};
 
@@ -1184,6 +1441,9 @@ const initPage = () => {
                     values.__step = form.dataset.currentStep || form.dataset.startStep || '1';
 
                     window.sessionStorage.setItem(storageKey, JSON.stringify(values));
+
+                    window.clearTimeout(savedTimer);
+                    savedTimer = window.setTimeout(markDraftSaved, 400);
                 };
 
                 const applyDraft = () => {
@@ -1220,8 +1480,25 @@ const initPage = () => {
 
         setupFormDrafts();
 
+        document.addEventListener('click', async (event) => {
+            const reset = event.target instanceof Element ? event.target.closest('[data-create-event-reset]') : null;
+
+            if (! reset || ! await window.emcaConfirm({
+                title: reset.dataset.confirmTitle || undefined,
+                text: reset.dataset.confirm || undefined,
+                confirmButtonText: reset.dataset.confirmOk || undefined,
+            })) {
+                return;
+            }
+
+            const url = new URL(window.location.href);
+            url.searchParams.set('new', '1');
+            window.location.assign(url.toString());
+        });
+
         const manualValue = '__manual__';
         const locationForms = [...document.querySelectorAll('[data-location-form]')];
+        const locationKeys = ['country', 'region', 'district', 'ward', 'street'];
         const itemCache = new Map();
 
         const fetchItems = async (url) => {
@@ -1242,11 +1519,12 @@ const initPage = () => {
             });
 
             itemCache.set(url, promise);
+            promise.catch(() => itemCache.delete(url));
 
             return promise;
         };
 
-        const setupLocationFields = async (form) => {
+        const setupLocationFields = (form) => {
             const fields = form.querySelector('[data-location-fields]');
             const base = (form.dataset.locationsBase || '').replace(/\/$/, '');
 
@@ -1254,171 +1532,269 @@ const initPage = () => {
                 return;
             }
 
-            const country = fields.querySelector('[data-location-country]');
-            const region = fields.querySelector('[data-location-region]');
-            const district = fields.querySelector('[data-location-district]');
-            const ward = fields.querySelector('[data-location-ward]');
-            const required = fields.dataset.locationRequired === 'true';
-            const manualLabel = fields.dataset.locationManualLabel;
-            const optionLists = {
-                country: [],
-                region: [],
-                district: [],
-                ward: [],
+            const manualLabel = fields.dataset.locationManualLabel || 'Type a name that is not listed';
+            const selects = {};
+            const manuals = {};
+            const tokens = {};
+            const error = fields.querySelector('[data-location-error]');
+
+            locationKeys.forEach((key) => {
+                selects[key] = fields.querySelector(`[data-location-select="${key}"]`);
+                manuals[key] = fields.querySelector(`[data-location-manual="${key}"]`);
+                tokens[key] = 0;
+            });
+
+            if (locationKeys.some((key) => ! selects[key] || ! manuals[key])) {
+                return;
+            }
+
+            const chosen = (key) => {
+                if (selects[key].value === manualValue) {
+                    return manuals[key].value.trim();
+                }
+
+                return selects[key].value.trim();
             };
 
-            const showManualField = (name, select) => {
-                const panel = fields.querySelector(`[data-location-manual-panel="${name}"]`);
-                const input = fields.querySelector(`[data-location-manual="${name}"]`);
-                const isManual = select.value === manualValue;
+            const fill = (key, names) => {
+                const select = selects[key];
+                const previous = select.value;
+                const placeholder = select.dataset.placeholder || '';
+                select.replaceChildren();
 
-                panel?.classList.toggle('d-none', ! isManual);
+                const blank = document.createElement('option');
+                blank.value = '';
+                blank.textContent = placeholder;
+                select.appendChild(blank);
 
-                if (input) {
-                    input.required = required && isManual;
+                names.forEach((name) => {
+                    const option = document.createElement('option');
+                    option.value = name;
+                    option.textContent = name;
+                    select.appendChild(option);
+                });
+
+                const manual = document.createElement('option');
+                manual.value = manualValue;
+                manual.textContent = manualLabel;
+                select.appendChild(manual);
+
+                if (previous === manualValue || names.includes(previous)) {
+                    select.value = previous;
                 }
             };
 
-            const setOptions = (select, key, placeholder, values, current = '') => {
-                optionLists[key] = values;
-                const search = fields.querySelector(`[data-location-search="${key}"]`);
-                const query = (search?.value || '').trim().toLowerCase();
-                const filtered = query
-                    ? values.filter((value) => value.toLowerCase().includes(query))
-                    : values;
+            const endpoint = (key) => {
+                const country = chosen('country');
+                const region = chosen('region');
+                const district = chosen('district');
+                const ward = chosen('ward');
+                const query = new URLSearchParams();
 
-                select.replaceChildren(new Option(placeholder, ''));
-                filtered.forEach((value) => select.add(new Option(value, value)));
-                select.add(new Option(manualLabel, manualValue));
-
-                if (values.includes(current)) {
-                    select.value = current;
-                } else if (current) {
-                    select.value = manualValue;
-                } else if (values.length === 0) {
-                    select.value = manualValue;
-                } else {
-                    select.value = '';
+                if (country === '') {
+                    return '';
                 }
 
-                showManualField(key, select);
+                query.set('country', country);
+                query.set('limit', key === 'street' ? '40' : '200');
 
-                return select.value;
+                if (key === 'region') {
+                    return `${base}/regions?${query.toString()}`;
+                }
+
+                if (region === '') {
+                    return '';
+                }
+
+                query.set('region', region);
+
+                if (key === 'district') {
+                    return `${base}/districts?${query.toString()}`;
+                }
+
+                if (district === '') {
+                    return '';
+                }
+
+                query.set('district', district);
+
+                if (key === 'ward') {
+                    return `${base}/wards?${query.toString()}`;
+                }
+
+                query.set('ward', ward);
+                query.set('q', manuals.street.value.trim());
+
+                return `${base}/streets?${query.toString()}`;
             };
 
-            const bindSearch = (key, select, placeholder) => {
-                const search = fields.querySelector(`[data-location-search="${key}"]`);
+            const load = async (key) => {
+                const url = endpoint(key);
+                const token = ++tokens[key];
 
-                search?.addEventListener('input', () => {
-                    const current = select.value === manualValue
-                        ? (fields.querySelector(`[data-location-manual="${key}"]`)?.value || select.dataset.current || '')
-                        : select.value;
+                if (url === '') {
+                    if (key !== 'country') {
+                        fill(key, []);
+                    }
 
-                    setOptions(select, key, placeholder, optionLists[key], current);
+                    return;
+                }
+
+                try {
+                    const names = await fetchItems(url);
+
+                    if (token !== tokens[key]) {
+                        return;
+                    }
+
+                    fill(key, names);
+                    error?.classList.add('d-none');
+                } catch (loadError) {
+                    if (token !== tokens[key]) {
+                        return;
+                    }
+
+                    error?.classList.remove('d-none');
+                }
+            };
+
+            const clearAfter = (key) => {
+                locationKeys.slice(locationKeys.indexOf(key) + 1).forEach((child) => {
+                    tokens[child] += 1;
+                    manuals[child].value = '';
+                    fill(child, []);
                 });
             };
 
-            const loadRegions = async (current = '') => {
-                if (! country.value || country.value === manualValue) {
-                    return setOptions(region, 'region', 'Choose a region', [], current);
+            const resolveTyped = async (key) => {
+                const typed = manuals[key].value.trim();
+
+                if (typed === '' || key === 'street') {
+                    return;
                 }
 
-                const items = await fetchItems(`${base}/regions?country=${encodeURIComponent(country.value)}&limit=500`);
+                const country = key === 'country' ? typed : chosen('country');
+                const query = new URLSearchParams();
+                query.set('q', typed);
+                query.set('limit', '10');
 
-                return setOptions(region, 'region', 'Choose a region', items, current);
-            };
+                let path = 'countries';
 
-            const loadDistricts = async (current = '') => {
-                if (! country.value || country.value === manualValue || ! region.value || region.value === manualValue) {
-                    return setOptions(district, 'district', 'Choose a district', [], current);
+                if (key !== 'country') {
+                    if (country === '') {
+                        return;
+                    }
+
+                    query.set('country', country);
+                    path = `${key}s`;
                 }
 
-                const items = await fetchItems(
-                    `${base}/districts?country=${encodeURIComponent(country.value)}&region=${encodeURIComponent(region.value)}&limit=500`,
-                );
+                if (key === 'district' || key === 'ward') {
+                    if (chosen('region') === '') {
+                        return;
+                    }
 
-                return setOptions(district, 'district', 'Choose a district', items, current);
-            };
-
-            const loadWards = async (current = '') => {
-                if (
-                    ! country.value || country.value === manualValue
-                    || ! region.value || region.value === manualValue
-                    || ! district.value || district.value === manualValue
-                ) {
-                    return setOptions(ward, 'ward', 'Choose a ward', [], current);
+                    query.set('region', chosen('region'));
                 }
 
-                const items = await fetchItems(
-                    `${base}/wards?country=${encodeURIComponent(country.value)}&region=${encodeURIComponent(region.value)}&district=${encodeURIComponent(district.value)}&limit=500`,
-                );
+                if (key === 'ward') {
+                    if (chosen('district') === '') {
+                        return;
+                    }
 
-                return setOptions(ward, 'ward', 'Choose a ward', items, current);
-            };
-
-            bindSearch('country', country, 'Choose a country');
-            bindSearch('region', region, 'Choose a region');
-            bindSearch('district', district, 'Choose a district');
-            bindSearch('ward', ward, 'Choose a ward');
-
-            country.addEventListener('change', async () => {
-                showManualField('country', country);
-                fields.querySelector('[data-location-search="region"]').value = '';
-                fields.querySelector('[data-location-search="district"]').value = '';
-                fields.querySelector('[data-location-search="ward"]').value = '';
+                    query.set('district', chosen('district'));
+                }
 
                 try {
-                    await loadRegions();
-                    await loadDistricts();
-                    await loadWards();
-                } catch (error) {
-                    console.error(error);
+                    const names = await fetchItems(`${base}/${path}?${query.toString()}`);
+                    const exact = names.find((name) => name.toLocaleLowerCase() === typed.toLocaleLowerCase());
+                    const match = exact || (names.length === 1 ? names[0] : '');
+
+                    if (match === '') {
+                        return;
+                    }
+
+                    if (key === 'country' && ! [...selects.country.options].some((option) => option.value === match)) {
+                        return;
+                    }
+
+                    if (key !== 'country' && ! [...selects[key].options].some((option) => option.value === match)) {
+                        const existing = [...selects[key].options].map((option) => option.value).filter((value) => value && value !== manualValue);
+                        fill(key, [...new Set([...existing, match])]);
+                    }
+
+                    manuals[key].value = '';
+                    selects[key].value = match;
+                    selects[key].dispatchEvent(new Event('change'));
+                } catch (resolveError) {
+                    error?.classList.remove('d-none');
+                }
+            };
+
+            selects.country.addEventListener('change', () => {
+                clearAfter('country');
+
+                if (chosen('country') !== '') {
+                    load('region');
                 }
             });
 
-            region.addEventListener('change', async () => {
-                showManualField('region', region);
-                fields.querySelector('[data-location-search="district"]').value = '';
-                fields.querySelector('[data-location-search="ward"]').value = '';
+            selects.region.addEventListener('change', () => {
+                clearAfter('region');
 
-                try {
-                    await loadDistricts();
-                    await loadWards();
-                } catch (error) {
-                    console.error(error);
+                if (chosen('region') !== '') {
+                    load('district');
+                    load('street');
                 }
             });
 
-            district.addEventListener('change', async () => {
-                showManualField('district', district);
-                fields.querySelector('[data-location-search="ward"]').value = '';
+            selects.district.addEventListener('change', () => {
+                clearAfter('district');
 
-                try {
-                    await loadWards();
-                } catch (error) {
-                    console.error(error);
+                if (chosen('district') !== '') {
+                    load('ward');
+                    load('street');
                 }
             });
 
-            ward.addEventListener('change', () => {
-                showManualField('ward', ward);
+            selects.ward.addEventListener('change', () => {
+                tokens.street += 1;
+                fill('street', []);
+
+                if (chosen('ward') !== '' || chosen('district') !== '') {
+                    load('street');
+                }
             });
 
-            try {
-                const countries = await fetchItems(`${base}/countries?limit=300`);
-                const remembered = (select) => select.dataset.current || select.value || '';
+            ['country', 'region', 'district', 'ward'].forEach((key) => {
+                manuals[key].addEventListener('blur', () => {
+                    resolveTyped(key);
+                });
+            });
 
-                setOptions(country, 'country', 'Choose a country', countries, remembered(country));
-                await loadRegions(remembered(region));
-                await loadDistricts(remembered(district));
-                await loadWards(remembered(ward));
-            } catch (error) {
-                console.error(error);
-                country.value = manualValue;
-                setOptions(region, 'region', 'Choose a region', [], region.dataset.current || '');
-                setOptions(district, 'district', 'Choose a district', [], district.dataset.current || '');
-                setOptions(ward, 'ward', 'Choose a ward', [], ward.dataset.current || '');
-                fields.querySelector('[data-location-error]')?.classList.remove('d-none');
+            manuals.street.addEventListener('input', () => {
+                window.clearTimeout(manuals.street.timer);
+                manuals.street.timer = window.setTimeout(() => {
+                    if (chosen('country') !== '' && chosen('region') !== '') {
+                        load('street');
+                    }
+                }, 200);
+            });
+
+            if (chosen('country') !== '' && selects.region.options.length <= 2) {
+                load('region');
+            }
+
+            if (chosen('region') !== '' && selects.district.options.length <= 2) {
+                load('district');
+            }
+
+            if (chosen('district') !== '' && selects.ward.options.length <= 2) {
+                load('ward');
+            }
+
+            if (chosen('country') !== '' && chosen('region') !== '') {
+                load('street');
             }
         };
 
@@ -1605,8 +1981,10 @@ const initPage = () => {
             line.hidden = true;
         }
 
-        if (stage && stage.querySelector('[data-scanner-verdict]')?.hidden !== false) {
-            stage.hidden = true;
+        // Keep the compact stage visible after Close camera (phones / tablets).
+        if (stage) {
+            stage.hidden = false;
+            stage.classList.remove('is-scanning');
         }
 
         start.dataset.scannerActive = 'false';
@@ -1731,6 +2109,7 @@ const initPage = () => {
 
         if (stage) {
             stage.hidden = false;
+            stage.classList.add('is-scanning');
         }
 
         if (line) {
@@ -1747,11 +2126,6 @@ const initPage = () => {
             await video.play();
         } catch {
             stopScanner();
-
-            if (stage) {
-                stage.hidden = false;
-            }
-
             setStatus(start.dataset.scannerDenied || 'Allow the camera, or type the card number.');
 
             return;
@@ -1785,8 +2159,39 @@ document.addEventListener('submit', (event) => {
     }, 8000);
 }, true);
 
-document.addEventListener('DOMContentLoaded', initPage);
 document.addEventListener('emca:page-load', initPage);
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initPage);
+} else {
+    initPage();
+}
+
+document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[data-emca-canva-open]');
+
+    if (! link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+    }
+
+    const href = link.getAttribute('href');
+
+    if (! href) {
+        return;
+    }
+
+    event.preventDefault();
+
+    const popup = window.open(
+        href,
+        'emca-canva',
+        'popup=yes,width=1180,height=820,menubar=no,toolbar=no,location=yes,status=yes,resizable=yes,scrollbars=yes',
+    );
+
+    if (! popup) {
+        window.location.assign(href);
+    }
+});
 
 document.addEventListener('click', (event) => {
     if (!event.target.closest('[data-door-refresh]')) {
@@ -1810,3 +2215,4 @@ document.addEventListener('click', async (event) => {
         button.textContent = original;
     }, 1600);
 });
+

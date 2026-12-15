@@ -55,6 +55,26 @@ test('an event on a template shows the template look and default wording to gues
         ->assertSee('Tafadhali thibitisha mapema.');
 });
 
+test('the card number and QR sit in a fixed spot at the bottom, not in a draggable text slot', function () {
+    $template = harusiGoldTemplate();
+    $event = Event::factory()->for(User::factory())->create([
+        'invitation_template_id' => $template->id,
+        'card_design' => ['text_slots' => ['footer' => ['top' => 10, 'left' => 5, 'width' => 40, 'align' => 'left']]],
+    ]);
+    $guest = Guest::factory()->for($event)->create();
+
+    expect(CardTextSlots::Keys)->not->toContain('footer')
+        ->and(CardTextSlots::defaults())->not->toHaveKey('footer')
+        ->and(CardTextSlots::normalize(['footer' => ['top' => 10, 'left' => 5, 'width' => 40, 'align' => 'left']]))->toBeNull();
+
+    $this->get(route('invitations.show', $guest->token))
+        ->assertOk()
+        ->assertSee('data-card-footer', false)
+        ->assertSee('data-qr="'.route('invitations.show', $guest->token).'"', false)
+        ->assertSee($guest->serial)
+        ->assertDontSee('data-card-slot="footer"', false);
+});
+
 test('a catalog headline is shown in the page language until the host writes their own', function () {
     $template = InvitationTemplate::factory()->create([
         'default_headline' => 'Together with our families',
@@ -100,12 +120,20 @@ test('a host customises colours, font, layout, picture and words on top of a tem
         ->assertSee(__('Edit card in Canva'))
         ->assertSee(__('Event details'))
         ->assertSee(__('Artwork'))
-        ->assertSee(__('Text positions'))
+        ->assertSee(__('Reset positions'))
+        ->assertDontSee(__('Text positions'))
+        ->assertSee('data-designer-slots', false)
+        ->assertSee('data-template-picker', false)
+        ->assertSee('data-template-hover-preview', false)
+        ->assertSee('data-category-wording', false)
+        ->assertSee('name="invite_line"', false)
         ->assertSee(__('Edit invitation'))
         ->assertSee('jp-card--placed', false)
         ->assertDontSee(__('View more'))
         ->assertSee('name="font"', false)
-        ->assertSee('name="background"', false);
+        ->assertSee('name="background"', false)
+        ->assertSee(__('Intro video'))
+        ->assertSee('name="intro_video"', false);
 
     $this->actingAs($host)
         ->put(route('events.design.update', $event), invitationDesignForm($event, $template, [
@@ -150,7 +178,7 @@ test('a host customises colours, font, layout, picture and words on top of a tem
     expect($template->fresh()->accent)->toBe('#b8860b');
 });
 
-test('a host can set text positions while creating an event', function () {
+test('text positions are dragged on the preview while creating an event, without a number panel', function () {
     $template = harusiGoldTemplate();
     $host = User::factory()->create();
     $slots = CardTextSlots::defaults();
@@ -159,7 +187,8 @@ test('a host can set text positions while creating an event', function () {
     $this->actingAs($host)
         ->get(route('events.index', ['new' => 1]))
         ->assertOk()
-        ->assertSee(__('Text positions'))
+        ->assertDontSee('data-create-slot-top', false)
+        ->assertDontSee('data-create-slot-key', false)
         ->assertSee('data-create-slots', false)
         ->assertSee('jp-card--placed', false);
 
@@ -363,7 +392,7 @@ test('a super admin creates a template with font, layout, picture and default wo
     Storage::disk('public')->assertMissing($template->background_path);
 });
 
-test('the design page shows six templates and keeps the rest behind view more', function () {
+test('the design page picks the card from the same searchable list as a new event', function () {
     $host = User::factory()->create();
     $event = Event::factory()->for($host)->create([
         'invitation_template_id' => InvitationTemplate::factory()->create(['name' => 'Card 08'])->id,
@@ -376,8 +405,13 @@ test('the design page shows six templates and keeps the rest behind view more', 
     $this->actingAs($host)
         ->get(route('events.design.edit', $event))
         ->assertOk()
-        ->assertSee(__('View more'))
-        ->assertSeeInOrder(['Card 08', 'id="design-template-more" hidden', 'Card 06'], false);
+        ->assertSee('data-template-select-search', false)
+        ->assertSee('value="Card 08"', false)
+        ->assertSee('data-template-hover-preview', false)
+        ->assertSee('data-template-name="card 06', false)
+        ->assertSee('data-template-name="card 01', false)
+        ->assertDontSee('design-template-more', false)
+        ->assertDontSee(__('View more'));
 });
 
 test('the public templates page shows six cards and hides the rest', function () {
@@ -385,7 +419,7 @@ test('the public templates page shows six cards and hides the rest', function ()
         InvitationTemplate::factory()->create(['name' => 'Card 0'.$number]);
     }
 
-    $this->get(route('templates.index'))
+    $page = $this->get(route('templates.index'))
         ->assertOk()
         ->assertSee(__('Design in Canva'))
         ->assertSee('emca-canva-action', false)
@@ -393,7 +427,39 @@ test('the public templates page shows six cards and hides the rest', function ()
         ->assertSee(__('Open Canva'))
         ->assertSee('emca-template-fold', false)
         ->assertSee(__('View more'))
-        ->assertSeeInOrder(['Card 06', 'data-fold-item hidden', 'Card 07'], false);
+        ->assertSee('emca-envelope', false)
+        ->assertSee('emca-template-envelope', false)
+        ->assertSee('jp-card--sample', false)
+        ->assertSee('emca-envelope__invite', false);
+
+    expect(substr_count($page->getContent(), 'data-fold-item hidden'))->toBe(2);
+});
+
+test('the public gallery mixes categories instead of stacking one season', function () {
+    foreach (['christmas', 'birthday', 'easter', 'gala_dinner'] as $category) {
+        InvitationTemplate::factory()->create([
+            'name' => 'Gallery '.$category.' A',
+            'category' => $category,
+            'background_path' => 'cards/scene-'.$category.'-a.jpg',
+        ]);
+        InvitationTemplate::factory()->create([
+            'name' => 'Gallery '.$category.' B',
+            'category' => $category,
+            'background_path' => 'cards/scene-'.$category.'-b.jpg',
+        ]);
+    }
+
+    $categories = InvitationTemplate::query()
+        ->catalog()
+        ->orderedForGallery()
+        ->limit(4)
+        ->pluck('category')
+        ->map(fn ($category) => is_object($category) ? ($category->value ?? $category->slug ?? (string) $category) : (string) $category)
+        ->unique()
+        ->values();
+
+    expect($categories)->toHaveCount(4)
+        ->and($categories->all())->toEqual(['christmas', 'birthday', 'easter', 'gala_dinner']);
 });
 
 test('open canva on the public templates page continues to the template library after sign-in', function () {
@@ -410,7 +476,7 @@ test('open canva on the public templates page continues to the template library 
     ])->assertRedirect(route('template-library.index'));
 });
 
-test('a new account from open canva reaches the template library after the profile', function () {
+test('a new account from open canva reaches the template library and is reminded to finish the profile', function () {
     User::factory()->create([
         'phone' => '+255787000111',
         'password' => 'Secret@12',
@@ -422,16 +488,12 @@ test('a new account from open canva reaches the template library after the profi
     $this->post(route('login'), [
         'phone' => '0787000111',
         'password' => 'Secret@12',
-    ])->assertRedirect(route('profile.edit'));
-
-    $this->put(route('profile.update'), [
-        'country' => 'Tanzania',
-        'region' => 'Arusha',
-        'district' => 'Meru District',
-        'ward' => 'Akheri',
-        'street' => 'Nkoaranga Road',
-        'address_line' => 'Near the market',
     ])->assertRedirect(route('template-library.index'));
+
+    $this->get(route('template-library.index'))
+        ->assertOk()
+        ->assertDontSee(__('Finish your profile. You can update your location whenever you are ready.'), false)
+        ->assertDontSee(__('Update profile'), false);
 });
 
 test('a visitor who picks a public card starts the next event with that card', function () {
@@ -463,7 +525,7 @@ test('a visitor who picks a public card starts the next event with that card', f
         ->assertDontSee('value="Chosen Card"', false);
 });
 
-test('a new host keeps the chosen public card through location details', function () {
+test('a new host keeps the chosen public card through registration', function () {
     $template = InvitationTemplate::factory()->create(['name' => 'Chosen Card']);
 
     $this->get(route('register', ['template' => $template->id]));
@@ -476,16 +538,9 @@ test('a new host keeps the chosen public card through location details', functio
         'password' => 'Secret@12',
         'password_confirmation' => 'Secret@12',
         'terms' => '1',
-    ])->assertRedirect(route('profile.edit'));
+    ])->assertRedirect(route('register.subscription'));
 
-    $this->put(route('profile.update'), [
-        'country' => 'Tanzania',
-        'region' => 'Arusha',
-        'district' => 'Meru District',
-        'ward' => 'Akheri',
-        'street' => 'Nkoaranga Road',
-        'address_line' => 'Near the market',
-    ])->assertRedirect(route('events.index', ['new' => 1, 'template' => $template->id]));
+    expect(session('chosen_invitation_template_id'))->toBe($template->id);
 });
 
 test('an unknown public card does not change where sign-in goes', function () {
@@ -502,11 +557,38 @@ test('an unknown public card does not change where sign-in goes', function () {
     ])->assertRedirect(route('dashboard'));
 });
 
+test('a host can attach a short intro video that guests see after the envelope', function () {
+    Storage::fake('public');
+    $template = harusiGoldTemplate();
+    $host = User::factory()->create();
+    $event = Event::factory()->for($host)->create(['invitation_template_id' => $template->id]);
+    $guest = Guest::factory()->for($event)->create();
+
+    $this->actingAs($host)
+        ->put(route('events.design.update', $event), invitationDesignForm($event, $template, [
+            'intro_video' => UploadedFile::fake()->create('open.mp4', 1200, 'video/mp4'),
+        ]))
+        ->assertRedirect(route('events.design.edit', $event));
+
+    $path = $event->fresh()->card_design['intro_video_path'] ?? null;
+
+    expect($path)->toBeString()->toStartWith('card-intros/events/')
+        ->and($event->fresh()->introVideoUrl())->toStartWith('/storage/card-intros/events/');
+
+    Storage::disk('public')->assertExists($path);
+
+    $this->get(route('invitations.show', $guest->token))
+        ->assertOk()
+        ->assertSee('data-invite-video', false)
+        ->assertSee(__('Continue to invitation'))
+        ->assertSee($event->fresh()->introVideoUrl(), false);
+});
+
 test('the wallet top-up form shows the real payment logos', function () {
     $this->actingAs(User::factory()->create())
         ->get(route('wallet.index'))
         ->assertOk()
-        ->assertSee('images/payments/mpesa.svg', false)
+        ->assertSee('images/payments/mpesa.png', false)
         ->assertSee('images/payments/airtel-money.png', false)
         ->assertSee('images/payments/mixx-by-yas.png', false)
         ->assertSee('images/payments/halopesa.png', false);

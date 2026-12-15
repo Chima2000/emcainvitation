@@ -13,7 +13,7 @@
         data-locations-base="{{ url('/locations') }}"
         data-profile-draft
         data-profile-draft-key="emca-signup-profile-draft"
-        data-start-step="{{ $errors->hasAny(['street', 'address_line']) ? 2 : 1 }}"
+        data-start-step="{{ $errors->has('street') ? 1 : ($errors->has('address_line') ? 2 : 1) }}"
     >
         @csrf
         @method('PUT')
@@ -32,13 +32,6 @@
         </section>
 
         <section data-step-panel="2" hidden>
-            <div class="mb-3">
-                <label class="form-label" for="signup-street">{{ __('Street / road') }}</label>
-                <input class="form-control @error('street') is-invalid @enderror" id="signup-street" type="text" name="street" value="{{ old('street', $draft->street) }}" autocomplete="street-address" maxlength="180" data-step-required data-draft-field>
-                @error('street')
-                    <div class="invalid-feedback">{{ $message }}</div>
-                @enderror
-            </div>
             <div class="mb-3">
                 <label class="form-label" for="signup-address-line">{{ __('House, building or landmark (optional)') }}</label>
                 <input class="form-control @error('address_line') is-invalid @enderror" id="signup-address-line" type="text" name="address_line" value="{{ old('address_line', $draft->address_line) }}" maxlength="255" data-draft-field>

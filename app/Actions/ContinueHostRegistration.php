@@ -2,7 +2,6 @@
 
 namespace App\Actions;
 
-use App\Models\User;
 use App\Support\ChosenInvitationTemplate;
 use App\Support\SystemSettings;
 use Illuminate\Http\RedirectResponse;
@@ -16,14 +15,6 @@ class ContinueHostRegistration
     public function begin(Request $request): RedirectResponse
     {
         $request->session()->put(self::PendingSignIn, true);
-
-        $user = $request->user();
-
-        if ($user instanceof User && ! $user->hasCompletedProfile()) {
-            return redirect()
-                ->route('profile.edit')
-                ->with('status', __('You are now a host. Complete your location details, then choose a subscription.'));
-        }
 
         return $this->afterProfile($request);
     }

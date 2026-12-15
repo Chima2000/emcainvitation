@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\SendVerificationSms;
+use App\Models\DemoRequest;
 use App\Models\TopUpRequest;
 use App\Models\User;
 use App\PaymentMethod;
@@ -19,6 +20,7 @@ test('the super admin header shows the pending top-up count on the bell', functi
         ->assertOk()
         ->assertSee('fi-rr-bell', false)
         ->assertSee('emca-header-badge', false)
+        ->assertSee('data-emca-topup-count', false)
         ->assertSee('>2</span>', false)
         ->assertSee(__('Top-ups to confirm'), false)
         ->assertSee(__('Review top-ups'), false);
@@ -81,4 +83,43 @@ test('admins are texted when a host submits a wallet top-up', function () {
             && str_contains($job->text, 'Baraka Host')
             && str_contains($job->text, '10,000');
     });
+});
+
+test('the super admin header shows the new demo count on the envelope', function () {
+    $admin = User::factory()->superAdmin()->create();
+
+    DemoRequest::factory()->create([
+        'name' => 'Asha Demo',
+        'email' => 'asha-demo@example.com',
+        'phone' => '+255712300001',
+    ]);
+    DemoRequest::factory()->create([
+        'name' => 'Juma Demo',
+        'email' => 'juma-demo@example.com',
+        'phone' => '+255712300002',
+    ]);
+    DemoRequest::factory()->create([
+        'name' => 'Old Demo',
+        'email' => 'old-demo@example.com',
+        'phone' => '+255712300003',
+        'created_at' => now()->subDays(8),
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertSee('data-emca-demo-count', false)
+        ->assertSee('>2</span>', false)
+        ->assertDontSee('data-emca-topup-count', false);
+});
+
+test('the super admin header hides demo and top-up counts when nothing is new', function () {
+    $admin = User::factory()->superAdmin()->create();
+
+    $this->actingAs($admin)
+        ->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertDontSee('data-emca-demo-count', false)
+        ->assertDontSee('data-emca-topup-count', false)
+        ->assertDontSee('emca-header-badge', false);
 });

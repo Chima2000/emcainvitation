@@ -22,7 +22,7 @@ class MessageController extends Controller
 
         return view('admin.messages.index', [
             'messages' => (clone $filtered)
-                ->with(['guest:id,name,phone', 'event:id,title,user_id', 'event.user:id,name'])
+                ->with(['guest:id,name,phone', 'event:id,public_id,title,user_id', 'event.user:id,public_id,name'])
                 ->latest()
                 ->paginate(25)
                 ->withQueryString(),

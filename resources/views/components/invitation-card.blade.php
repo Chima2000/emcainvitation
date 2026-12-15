@@ -12,6 +12,7 @@
     'message' => null,
     'closingLine' => null,
     'contactLine' => null,
+    'hostedBy' => null,
     'dressCode' => null,
     'dressCodeColors' => [],
     'lines' => [],
@@ -30,20 +31,28 @@
     $scene = is_string($design['scene'] ?? null) && $design['scene'] !== '' ? $design['scene'] : null;
     $textSlots = is_array($design['text_slots'] ?? null) ? $design['text_slots'] : null;
     $placed = is_array($textSlots) && $textSlots !== [];
+    // The event title is for the dashboard; only classic scene artwork prints it on the card.
+    $showsTitle = $scene !== null && ! $placed;
     $slotStyle = fn (?string $key): string => $placed
         ? \App\Support\CardTextSlots::style($textSlots[$key] ?? null)
         : '';
     $samples = $placeholders ? \App\Support\CategoryCardWording::for($categorySlug) : null;
     $titleText = filled($title) ? $title : ($placeholders ? ($samples['title'] ?? __('Event title')) : '');
-    $hostsText = filled($hosts) ? $hosts : ($placeholders ? __('Your names here') : '');
-    $inviteText = filled($inviteLine) ? $inviteLine : ($placeholders ? ($samples['invite_line'] ?? '') : '');
-    $guestTitlesText = filled($guestTitleLine) ? $guestTitleLine : ($placeholders ? ($samples['guest_title_line'] ?? '') : '');
+    // On the create/edit preview the category example shows faded until the host types their own words.
+    $example = fn (string $key): string => $placeholders ? (string) ($samples[$key] ?? '') : '';
+    $kickerText = $kicker === null && ! $placeholders ? __('Invitation') : (filled($kicker) ? $kicker : $example('kicker'));
+    $kickerIsPlaceholder = $placeholders && blank($kicker);
+    $hostsText = filled($hosts) ? $hosts : ($placeholders ? ($example('hosts_line') ?: __('Your names here')) : '');
+    $inviteText = filled($inviteLine) ? $inviteLine : $example('invite_line');
+    $guestTitlesText = filled($guestTitleLine) ? $guestTitleLine : $example('guest_title_line');
     $whenText = filled($when) ? $when : ($placeholders ? __('Your date and time') : '');
     $venueText = filled($venue) ? $venue : ($placeholders ? ($samples['venue'] ?? __('Your venue')) : '');
     $guestText = filled($guestName) ? $guestName : ($placeholders ? __('A guest\'s name') : '');
-    $messageText = filled($message) ? $message : ($placeholders ? ($samples['message'] ?? __('Message on the card')) : '');
-    $closingText = filled($closingLine) ? $closingLine : ($placeholders ? ($samples['closing_line'] ?? '') : '');
-    $contactText = filled($contactLine) ? $contactLine : ($placeholders ? ($samples['contact_line'] ?? '') : '');
+    $messageText = filled($message) ? $message : $example('message');
+    $headlineText = filled($headline) ? $headline : $example('headline');
+    $closingText = filled($closingLine) ? $closingLine : $example('closing_line');
+    $contactText = filled($contactLine) ? $contactLine : $example('contact_line');
+    $hostedByText = filled($hostedBy) ? __('Hosted by :names', ['names' => $hostedBy]) : '';
     $titleIsPlaceholder = $placeholders && blank($title);
     $hostsIsPlaceholder = $placeholders && blank($hosts);
     $inviteIsPlaceholder = $placeholders && blank($inviteLine);
@@ -52,6 +61,7 @@
     $venueIsPlaceholder = $placeholders && blank($venue);
     $guestIsPlaceholder = $placeholders && blank($guestName);
     $messageIsPlaceholder = $placeholders && blank($message);
+    $headlineIsPlaceholder = $placeholders && blank($headline);
     $closingIsPlaceholder = $placeholders && blank($closingLine);
     $contactIsPlaceholder = $placeholders && blank($contactLine);
 @endphp
@@ -86,12 +96,16 @@
         @unless ($showsPortrait) hidden @endunless
     >
     <div class="jp-card__body" @if ($placed) data-card-placed @endif>
-        <p class="jp-card__kicker" data-card-field="kicker" data-card-slot="kicker" @if ($slotStyle('kicker') !== '') style="{{ $slotStyle('kicker') }}" @endif>{{ $kicker ?? __('Invitation') }}</p>
-        <p @class(['jp-card__hosts', 'jp-card__is-placeholder' => $hostsIsPlaceholder]) data-card-field="hosts" data-card-slot="hosts" @if ($slotStyle('hosts') !== '') style="{{ $slotStyle('hosts') }}" @endif @if ($hostsText === '') hidden @endif>{{ $hostsText }}</p>
-        <p @class(['jp-card__invite', 'jp-card__is-placeholder' => $inviteIsPlaceholder]) data-card-field="invite_line" @if ($inviteText === '') hidden @endif>{{ $inviteText }}</p>
-        <p @class(['jp-card__guest-titles', 'jp-card__is-placeholder' => $guestTitlesIsPlaceholder]) data-card-field="guest_title_line" @if ($guestTitlesText === '') hidden @endif>{{ $guestTitlesText }}</p>
+        <p @class(['jp-card__kicker', 'jp-card__is-placeholder' => $kickerIsPlaceholder]) data-card-field="kicker" data-card-slot="kicker" @if ($slotStyle('kicker') !== '') style="{{ $slotStyle('kicker') }}" @endif @if ($kickerText === '') hidden @endif>{{ $kickerText }}</p>
+        <div class="jp-card__hosts-group" data-card-slot="hosts" @if ($slotStyle('hosts') !== '') style="{{ $slotStyle('hosts') }}" @endif>
+            <p @class(['jp-card__hosts', 'jp-card__is-placeholder' => $hostsIsPlaceholder]) data-card-field="hosts" @if ($hostsText === '') hidden @endif>{{ $hostsText }}</p>
+            <p @class(['jp-card__invite', 'jp-card__is-placeholder' => $inviteIsPlaceholder]) data-card-field="invite_line" @if ($inviteText === '') hidden @endif>{{ $inviteText }}</p>
+            <p @class(['jp-card__guest-titles', 'jp-card__is-placeholder' => $guestTitlesIsPlaceholder]) data-card-field="guest_title_line" @if ($guestTitlesText === '') hidden @endif>{{ $guestTitlesText }}</p>
+        </div>
         <p @class(['jp-card__guest', 'jp-card__is-placeholder' => $guestIsPlaceholder]) data-card-field="guest" data-card-slot="guest" @if ($slotStyle('guest') !== '') style="{{ $slotStyle('guest') }}" @endif @if ($guestText === '') hidden @endif>{{ $guestText }}</p>
-        <h2 @class(['jp-card__title', 'jp-card__is-placeholder' => $titleIsPlaceholder]) data-card-field="title" data-card-slot="title" @if ($slotStyle('title') !== '') style="{{ $slotStyle('title') }}" @endif @if ($titleText === '') hidden @endif>{{ $titleText }}</h2>
+        <p @class(['jp-card__message', 'jp-card__is-placeholder' => $messageIsPlaceholder]) data-card-field="message" data-card-slot="message" @if ($slotStyle('message') !== '') style="{{ $slotStyle('message') }}" @endif @if ($messageText === '') hidden @endif>{{ $messageText }}</p>
+        <p @class(['jp-card__headline', 'jp-card__is-placeholder' => $headlineIsPlaceholder]) data-card-field="headline" data-card-slot="headline" @if ($slotStyle('headline') !== '') style="{{ $slotStyle('headline') }}" @endif @if ($headlineText === '') hidden @endif>{{ $headlineText }}</p>
+        <h2 @class(['jp-card__title', 'jp-card__is-placeholder' => $titleIsPlaceholder]) data-card-field="title" data-card-slot="title" @if ($slotStyle('title') !== '') style="{{ $slotStyle('title') }}" @endif @if ($titleText === '' || ! $showsTitle) hidden @endif>{{ $titleText }}</h2>
         <div class="jp-card__details" data-card-slot="details" @if ($slotStyle('details') !== '') style="{{ $slotStyle('details') }}" @endif>
             <p @class(['jp-card__is-placeholder' => $whenIsPlaceholder]) data-card-field="when" @if ($whenText === '') hidden @endif>{{ $whenText }}</p>
             <p @class(['jp-card__is-placeholder' => $venueIsPlaceholder]) data-card-field="venue" @if ($venueText === '') hidden @endif>{{ $venueText }}</p>
@@ -106,18 +120,20 @@
                     <span class="jp-card__color-swatch" style="background-color: {{ $color }};" title="{{ $color }}" aria-label="{{ $color }}"></span>
                 @endforeach
             </div>
+            <p @class(['jp-card__closing', 'jp-card__is-placeholder' => $closingIsPlaceholder]) data-card-field="closing_line" @if ($closingText === '') hidden @endif>{{ $closingText }}</p>
+            <p @class(['jp-card__contact', 'jp-card__is-placeholder' => $contactIsPlaceholder]) data-card-field="contact_line" @if ($contactText === '') hidden @endif>{{ $contactText }}</p>
+            <p class="jp-card__hosted-by" data-card-field="hosted_by" @if ($hostedByText === '') hidden @endif>{{ $hostedByText }}</p>
         </div>
-        <p @class(['jp-card__message', 'jp-card__is-placeholder' => $messageIsPlaceholder]) data-card-field="message" data-card-slot="message" @if ($slotStyle('message') !== '') style="{{ $slotStyle('message') }}" @endif @if ($messageText === '') hidden @endif>{{ $messageText }}</p>
-        <p @class(['jp-card__closing', 'jp-card__is-placeholder' => $closingIsPlaceholder]) data-card-field="closing_line" @if ($closingText === '') hidden @endif>{{ $closingText }}</p>
-        <p @class(['jp-card__contact', 'jp-card__is-placeholder' => $contactIsPlaceholder]) data-card-field="contact_line" @if ($contactText === '') hidden @endif>{{ $contactText }}</p>
-        <p class="jp-card__headline" data-card-field="headline" data-card-slot="headline" @if ($slotStyle('headline') !== '') style="{{ $slotStyle('headline') }}" @endif>{{ $headline ?: __('You are invited') }}</p>
-        @if ($qr || $serial || $placed)
-            <div class="jp-card__footer" data-card-slot="footer" @if ($slotStyle('footer') !== '') style="{{ $slotStyle('footer') }}" @endif @if (! $qr && ! $serial) hidden @endif>
+        @if ($qr || $serial || $placeholders)
+            {{-- The card number and QR have a fixed place at the bottom so they never cover the wording. --}}
+            <div class="jp-card__footer" data-card-footer>
                 @if ($qr)
                     <div data-qr="{{ $qr }}" class="jp-card__qr"></div>
+                @elseif ($placeholders)
+                    <div class="jp-card__qr jp-card__qr--sample" aria-hidden="true"></div>
                 @endif
-                @if ($serial)
-                    <p class="jp-card__serial">{{ $serial }}</p>
+                @if ($serial || $placeholders)
+                    <p @class(['jp-card__serial', 'jp-card__is-placeholder' => ! $serial])>{{ $serial ?: 'EM-000000' }}</p>
                 @endif
             </div>
         @endif

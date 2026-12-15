@@ -6,7 +6,7 @@
 @endphp
 
 <h3 class="h6 mb-3">{{ __('Guests') }}</h3>
-<p class="small text-body mb-3">{{ __('Add a few guests now, or continue and finish the list after the event is saved. Full import stays on the event page.') }}</p>
+<p class="small text-body mb-3">{{ __('Add a few guests now (mark VIP when needed), or continue and finish the list after the event is saved. Full CSV import and VIP filters stay on the event page.') }}</p>
 
 <input type="hidden" name="draft_guests" value="{{ $draftGuestsRaw }}" data-draft-guests data-draft-field>
 
@@ -27,7 +27,7 @@
             </div>
         </div>
     </div>
-    <button type="button" class="btn btn-sm btn-secondary mt-2" data-draft-guest-add>{{ __('Add to list') }}</button>
+    <button type="button" class="btn btn-sm btn-secondary mt-2" data-draft-guest-add><i class="fi fi-rr-user-add me-1" aria-hidden="true"></i>{{ __('Add to list') }}</button>
 </div>
 
 <ul class="list-group mb-2" data-draft-guest-list></ul>

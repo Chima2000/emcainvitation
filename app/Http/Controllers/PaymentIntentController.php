@@ -5,21 +5,34 @@ namespace App\Http\Controllers;
 use App\Actions\VerifyPaymentIntent;
 use App\Models\PaymentIntent;
 use App\PaymentIntentStatus;
+use App\Payments\PaymentGateway;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\ValidationException;
 
 class PaymentIntentController extends Controller
 {
-    public function webhook(Request $request, VerifyPaymentIntent $verifyPaymentIntent): Response
-    {
+    public function webhook(
+        Request $request,
+        PaymentGateway $gateway,
+        VerifyPaymentIntent $verifyPaymentIntent,
+    ): Response {
+        abort_unless($gateway->authenticateWebhook($request), 403);
+
         $reference = (string) $request->input('provider_reference', $request->input('reference', ''));
 
         abort_if($reference === '', 422);
 
         $intent = PaymentIntent::query()->where('provider_reference', $reference)->firstOrFail();
 
-        $verifyPaymentIntent->handle($intent, $request->all());
+        $result = $gateway->parseWebhook($request->all());
+
+        try {
+            $verifyPaymentIntent->handleVerified($intent, $result);
+        } catch (ValidationException $exception) {
+            return response($exception->getMessage(), 422);
+        }
 
         return response('OK', 200);
     }
@@ -40,7 +53,9 @@ class PaymentIntentController extends Controller
 
         $verifyPaymentIntent->handle($intent, [
             'status' => 'paid',
-            'signature' => (string) config('emca.payments.webhook_secret'),
+            'amount' => $intent->amount,
+            'currency' => $intent->currency,
+            'provider_reference' => $intent->provider_reference,
         ], force: true);
 
         return redirect()

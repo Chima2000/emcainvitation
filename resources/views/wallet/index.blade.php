@@ -74,7 +74,7 @@
         <div class="col-xl-8">
             <div class="card">
                 <div class="card-header"><h6 class="card-title mb-0">{{ __('Statement') }}</h6></div>
-                <div class="table-responsive">
+                <div class="table-responsive" data-simplebar>
                     <table class="table align-middle mb-0">
                         <thead>
                             <tr>

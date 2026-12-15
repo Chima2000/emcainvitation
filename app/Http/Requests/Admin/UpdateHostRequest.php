@@ -16,11 +16,27 @@ class UpdateHostRequest extends FormRequest
 {
     use NormalizesPhoneInput;
 
+    protected $errorBag = 'hostEdit';
+
     public function authorize(): bool
     {
         $account = $this->route('user');
 
         return $account instanceof User && ($this->user()?->can('update', $account) ?? false);
+    }
+
+    public function getRedirectUrl(): string
+    {
+        $account = $this->route('user');
+
+        if (! $account instanceof User) {
+            return parent::getRedirectUrl();
+        }
+
+        return route('admin.users.show', [
+            'user' => $account,
+            'edit' => 1,
+        ]);
     }
 
     /**

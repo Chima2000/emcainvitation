@@ -13,7 +13,7 @@
         ? $previewEvent->event_date->timezone(config('app.timezone'))->translatedFormat('l, j F Y, g:i A')
         : ($face['when'] ?? __('Your date and time'));
     $previewTitle = $previewEvent?->title ?? ($face['title'] ?? $template->name);
-    $previewHosts = $previewEvent?->hostsLabel() ?? ($face['hosts'] ?? __('Your names here'));
+    $previewHosts = $previewEvent?->cardHostsLabel() ?? ($face['hosts'] ?? __('Your names here'));
     $previewVenue = $previewEvent?->venue ?? ($face['venue'] ?? __('Your venue'));
     $previewGuest = $face['guest'] ?? __('A guest\'s name');
     $previewHeadline = $previewEvent?->cardHeadline() ?? ($template->shownHeadline() ?? __('You are invited'));
@@ -21,16 +21,6 @@
     $previewDressCode = $previewEvent?->dress_code;
     $previewDressColors = $previewEvent?->dress_code_colors ?? [];
     $previewLines = $previewEvent?->weddingCardLines() ?? [];
-    $slotLabels = [
-        'kicker' => __('Event type'),
-        'hosts' => __('Hosts'),
-        'guest' => __('Guest name'),
-        'title' => __('Event title'),
-        'details' => __('Date and venue'),
-        'message' => __('Message on the card'),
-        'headline' => __('Card headline'),
-        'footer' => __('Card number / QR'),
-    ];
 @endphp
 
 @section('content')
@@ -112,47 +102,10 @@
                             </div>
                             @error('layout')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                         </div>
-                        <div class="border rounded-3 p-3" data-host-card-slot-tools>
-                            <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-3">
-                                <h3 class="h6 mb-0">{{ __('Text positions') }}</h3>
-                                <button type="button" class="btn btn-sm btn-light" data-host-card-reset-slots>{{ __('Reset positions') }}</button>
-                            </div>
-                            <p class="small text-body mb-3">{{ __('Drag to move or resize a text block on the preview, or fine-tune it here.') }}</p>
-                            <div class="mb-3">
-                                <label class="form-label" for="host-card-slot-key">{{ __('Text block') }}</label>
-                                <select class="form-select" id="host-card-slot-key" data-host-card-slot-key>
-                                    @foreach ($slotLabels as $key => $label)
-                                        <option value="{{ $key }}">{{ $label }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="row g-2">
-                                <div class="col-6 col-md-3">
-                                    <label class="form-label" for="host-card-slot-top">{{ __('Top %') }}</label>
-                                    <input type="number" class="form-control" id="host-card-slot-top" min="0" max="100" step="0.5" data-host-card-slot-top>
-                                </div>
-                                <div class="col-6 col-md-3">
-                                    <label class="form-label" for="host-card-slot-left">{{ __('Left %') }}</label>
-                                    <input type="number" class="form-control" id="host-card-slot-left" min="0" max="100" step="0.5" data-host-card-slot-left>
-                                </div>
-                                <div class="col-6 col-md-3">
-                                    <label class="form-label" for="host-card-slot-width">{{ __('Width %') }}</label>
-                                    <input type="number" class="form-control" id="host-card-slot-width" min="10" max="100" step="0.5" data-host-card-slot-width>
-                                </div>
-                                <div class="col-6 col-md-3">
-                                    <label class="form-label" for="host-card-slot-height">{{ __('Height %') }}</label>
-                                    <input type="number" class="form-control" id="host-card-slot-height" min="4" max="100" step="0.5" data-host-card-slot-height placeholder="{{ __('Auto') }}">
-                                </div>
-                            </div>
-                            <div class="mt-3">
-                                <label class="form-label" for="host-card-slot-align">{{ __('Align') }}</label>
-                                <select class="form-select" id="host-card-slot-align" data-host-card-slot-align>
-                                    <option value="left">{{ __('Left') }}</option>
-                                    <option value="center">{{ __('Center') }}</option>
-                                    <option value="right">{{ __('Right') }}</option>
-                                </select>
-                            </div>
-                            @error('text_slots')<div class="invalid-feedback d-block mt-2">{{ $message }}</div>@enderror
+                        <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between border rounded-3 p-3" data-host-card-slot-tools>
+                            <p class="small text-body mb-0">{{ __('Drag text blocks on the preview to move them.') }}</p>
+                            <button type="button" class="btn btn-sm btn-light" data-host-card-reset-slots>{{ __('Reset positions') }}</button>
+                            @error('text_slots')<div class="invalid-feedback d-block w-100 mt-2">{{ $message }}</div>@enderror
                         </div>
                         <div class="d-flex flex-wrap gap-2">
                             <button type="submit" class="btn btn-primary">{{ __('Save card contents') }}</button>
@@ -161,7 +114,13 @@
                     </form>
                     <div class="d-flex flex-wrap gap-2 mt-3">
                         @if ($forEvent ?? null)
-                            <form method="POST" action="{{ route('events.design.use-template', $forEvent) }}">
+                            <form
+                                method="POST"
+                                action="{{ route('events.design.use-template', $forEvent) }}"
+                                @if ($forEvent->hasCustomCardDesign())
+                                    data-emca-confirm="{{ __('Replace the card on this invitation? Custom colours, layout, and text positions will be cleared.') }}"
+                                @endif
+                            >
                                 @csrf
                                 <input type="hidden" name="invitation_template_id" value="{{ $template->id }}">
                                 <button type="submit" class="btn btn-primary">{{ __('Use this card') }}</button>
@@ -192,7 +151,7 @@
                 <div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
                     <h2 class="card-title h6 mb-0">{{ __('Live invitation preview') }}</h2>
                     @if (filled($template->canva_design_id))
-                        <a href="{{ route('canva.library') }}" class="btn btn-sm btn-light" target="_blank" rel="noopener">{{ __('Edit card in Canva') }}</a>
+                        <a href="{{ route('canva.library') }}" class="btn btn-sm btn-light" data-emca-canva-open>{{ __('Edit card in Canva') }}</a>
                     @endif
                 </div>
                 <div class="card-body">
@@ -201,6 +160,7 @@
                         @class(['is-editing', 'jp-card--sample' => ! $previewEvent])
                         :design="$previewDesign"
                         :kicker="$previewEvent?->cardKicker() ?? $template->category?->label()"
+                        :hosted-by="$previewEvent?->cardHostedBy()"
                         :title="$previewTitle"
                         :hosts="$previewHosts"
                         :guest-name="$previewGuest"
@@ -212,7 +172,7 @@
                         :dress-code-colors="$previewDressColors"
                         :lines="$previewLines"
                         :placeholders="! $previewEvent"
-                        serial="JP-0001"
+                        serial="EM-000000"
                     />
                 </div>
             </div>

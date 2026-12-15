@@ -135,6 +135,15 @@ class TemplateLibraryController extends Controller
 
         // Event invitations have one editor. Applying the card opens that page.
         if ($event instanceof Event) {
+            if ($event->hasCustomCardDesign()) {
+                return redirect()
+                    ->route('template-library.index', array_filter([
+                        'event' => $event->getRouteKey(),
+                        'mine' => $template->isHostCard() ? 1 : null,
+                    ]))
+                    ->with('status', __('This invitation already has custom design. Use “Use on this invitation” and confirm to replace it.'));
+            }
+
             $previous = $event->card_design ?? [];
 
             if (filled($previous['background_path'] ?? null)) {

@@ -46,10 +46,11 @@ class StorePledgeRequest extends FormRequest
 
     protected function failedValidation(Validator $validator): void
     {
-        $redirect = $this->getRedirectUrl();
-
         throw (new ValidationException($validator))
             ->errorBag($this->errorBag)
-            ->redirectTo(str_contains($redirect, '#') ? $redirect : $redirect.'#pledges');
+            ->redirectTo(route('events.pledges.index', [
+                'event' => $this->route('event'),
+                'modal' => 'add',
+            ]));
     }
 }

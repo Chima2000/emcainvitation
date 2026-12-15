@@ -31,7 +31,7 @@ class CompletePendingHostSignup
     {
         if (! $this->pendingHostSignup->isReadyToPay($request)) {
             throw ValidationException::withMessages([
-                'period' => __('Finish registration and your location details before paying.'),
+                'period' => __('Finish registration before paying.'),
             ]);
         }
 

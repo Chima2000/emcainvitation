@@ -3,7 +3,16 @@
 @section('title', __('Review :purpose', ['purpose' => mb_strtolower($purpose->label())]))
 @section('heading', __('Review before preparing'))
 @section('subheading')
-    <a href="{{ route('events.show', $event) }}#{{ $purpose === \App\MessagePurpose::Pledge ? 'pledges' : 'messages' }}">{{ __('Back to :title', ['title' => $event->title]) }}</a>
+    <span class="text-body-secondary">{{ $event->type->label() }} · {{ $event->status->label() }}</span>
+@endsection
+
+@section('actions')
+    <x-event-back
+        :href="$purpose === \App\MessagePurpose::Pledge ? route('events.pledges.index', $event) : route('events.messages.index', $event)"
+        :label="$purpose === \App\MessagePurpose::Pledge ? __('Back to pledges') : __('Back to messages')"
+        :hint="__('Back to :title', ['title' => $event->title])"
+    />
+    <x-event-back :href="route('events.show', $event)" :hint="__('Back to :title', ['title' => $event->title])" />
 @endsection
 
 @php
@@ -70,7 +79,7 @@
                         :design="$event->cardDesign()"
                         :kicker="$event->cardKicker()"
                         :title="$event->title"
-                        :hosts="$event->hostsLabel()"
+                        :hosts="$event->cardHostsLabel()"
                         :invite-line="$event->invite_line"
                         :guest-title-line="$event->guest_title_line"
                         :headline="$event->cardHeadline()"
@@ -79,6 +88,7 @@
                         :message="$event->cardMessage()"
                         :closing-line="$event->closing_line"
                         :contact-line="$event->contact_line"
+                        :hosted-by="$event->cardHostedBy()"
                         :dress-code="$event->dress_code"
                         :dress-code-colors="$event->dress_code_colors ?? []"
                         :lines="$event->weddingCardLines()"

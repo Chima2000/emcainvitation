@@ -6,6 +6,7 @@
         <title>@yield('title', __('Door')) | {{ config('app.name') }}</title>
         @include('layouts.partials.admin-head')
         <link rel="stylesheet" href="{{ asset('admin/assets/css/emca-admin.css') }}?v={{ filemtime(public_path('admin/assets/css/emca-admin.css')) }}">
+        <link rel="stylesheet" href="{{ asset('admin/assets/css/emca-ajax.css') }}?v={{ filemtime(public_path('admin/assets/css/emca-ajax.css')) }}">
         <style>
             html,
             body {
@@ -48,14 +49,13 @@
             }
 
             .door-shell .row > div {
-                flex: 0 1 760px;
                 width: 100%;
-                max-width: 760px;
+                max-width: 960px;
             }
 
             .door-shell .card {
                 border: 0;
-                box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+                box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
             }
 
             @keyframes jumuika-wall-drift {
@@ -115,13 +115,14 @@
             @endforeach
         </div>
         <div class="jumuika-auth-shade" aria-hidden="true"></div>
-        <main class="container py-5 door-shell">
+        <main class="container py-4 py-lg-5 door-shell">
             <div class="row justify-content-center">
-                <div class="col-lg-5">
+                <div class="col-12 col-lg-10 col-xl-9">
                     @yield('content')
                 </div>
             </div>
         </main>
         <script src="{{ asset('admin/assets/js/emca-back-to-top.js') }}?v={{ filemtime(public_path('admin/assets/js/emca-back-to-top.js')) }}"></script>
+        <script src="{{ asset('admin/assets/js/emca-ajax.js') }}?v={{ filemtime(public_path('admin/assets/js/emca-ajax.js')) }}"></script>
     </body>
 </html>

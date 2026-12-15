@@ -10,8 +10,7 @@ class LocationLookupController extends Controller
 {
     public function countries(Request $request): JsonResponse
     {
-        $names = WorldLocations::filterValues(
-            WorldLocations::countryNames(),
+        $names = WorldLocations::matchingCountryNames(
             $request->query('q'),
             (int) $request->integer('limit', 250),
         );
@@ -66,6 +65,22 @@ class LocationLookupController extends Controller
                 WorldLocations::wards($country, $region, $district),
                 $request->query('q'),
                 (int) $request->integer('limit', 200),
+            ),
+        ]);
+    }
+
+    public function streets(Request $request): JsonResponse
+    {
+        $country = (string) $request->query('country', '');
+        $region = (string) $request->query('region', '');
+        $district = (string) $request->query('district', '');
+        $ward = (string) $request->query('ward', '');
+
+        return response()->json([
+            'items' => WorldLocations::filterValues(
+                WorldLocations::streets($country, $region, $district, $ward),
+                $request->query('q'),
+                (int) $request->integer('limit', 40),
             ),
         ]);
     }

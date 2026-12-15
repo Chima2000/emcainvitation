@@ -9,7 +9,7 @@
         @csrf
         <div class="text-center mb-3">
             @if (! empty($chosenPlan))
-                <p class="alert alert-info py-2 mb-2" role="status">{{ __('You chose the :plan hosting plan. Verify your phone, add your location, then pay to create the account.', ['plan' => $chosenPlan->label()]) }}</p>
+                <p class="alert alert-info py-2 mb-2" role="status">{{ __('You chose the :plan hosting plan. Verify your phone, then pay to create the account. You can add your location after you sign in.', ['plan' => $chosenPlan->label()]) }}</p>
             @endif
             <p class="form-text mb-0">{{ __('Enter your details to start. Your account is created only after subscription payment.') }}</p>
         </div>
@@ -101,7 +101,7 @@
             }
 
             event.preventDefault();
-            window.alert(form.dataset.termsAlert || '');
+            window.emcaAlert({ icon: 'warning', text: form.dataset.termsAlert || '' });
             checkbox.focus();
         });
     </script>

@@ -21,6 +21,7 @@ function smsSettingsForm(array $overrides = []): array
         'code_lifetime' => '15',
         'registration_message' => 'Karibu {app}! Code: {code}',
         'password_reset_message' => 'Reset {code} kwa {name}',
+        'host_onboard_message' => 'Karibu {name}. Nenosiri {password}. Ingia {link}',
         ...$overrides,
     ];
 }
@@ -32,7 +33,9 @@ test('a super admin saves the SMS gateway, sender ID and messages', function () 
         ->get(route('admin.settings.edit'))
         ->assertOk()
         ->assertSee('name="sms_sender_id"', false)
-        ->assertSee('name="registration_verify_phone"', false);
+        ->assertSee('name="registration_verify_phone"', false)
+        ->assertSee('name="host_onboard_message"', false)
+        ->assertSee(__('Host onboarding message'), false);
 
     $this->actingAs($admin)
         ->put(route('admin.settings.update'), smsSettingsForm())
@@ -45,6 +48,7 @@ test('a super admin saves the SMS gateway, sender ID and messages', function () 
         ->and(SystemSettings::smsSenderId())->toBe('JUMUIKA')
         ->and(SystemSettings::codeLifetimeMinutes())->toBe(15)
         ->and(SystemSettings::registrationCodeMessage())->toBe('Karibu {app}! Code: {code}')
+        ->and(SystemSettings::hostOnboardMessage())->toBe('Karibu {name}. Nenosiri {password}. Ingia {link}')
         ->and(SystemSettings::registrationRequiresPhoneCode())->toBeTrue()
         ->and(Setting::read('sms.password'))->not->toBe('gateway-secret');
 
@@ -72,6 +76,22 @@ test('a super admin switches registration phone verification off', function () {
 
     expect(SystemSettings::registrationVerifiesPhone())->toBeFalse()
         ->and(SystemSettings::registrationRequiresPhoneCode())->toBeFalse();
+});
+
+test('the host onboarding message must contain the temporary password and the sign-in link', function () {
+    $admin = User::factory()->superAdmin()->create();
+
+    $this->actingAs($admin)
+        ->from(route('admin.settings.edit'))
+        ->put(route('admin.settings.update'), smsSettingsForm([
+            'host_onboard_message' => 'Karibu bila nenosiri wala kiungo',
+        ]))
+        ->assertRedirect(route('admin.settings.edit'))
+        ->assertSessionHasErrors([
+            'host_onboard_message' => __('The message must contain {password} and {link} so the host receives the temporary password and the sign-in link.'),
+        ]);
+
+    expect(Setting::isSaved('messages.host_onboard'))->toBeFalse();
 });
 
 test('messages must contain the code and the sender ID must fit the SMS rules', function () {

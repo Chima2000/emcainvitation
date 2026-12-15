@@ -5,6 +5,7 @@ namespace App\Models;
 use App\CardFont;
 use App\CardLayout;
 use App\Casts\EventCategorySlug;
+use App\Models\Concerns\HasPublicId;
 use App\Support\CardTextSlots;
 use Database\Factories\InvitationTemplateFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -38,6 +39,8 @@ class InvitationTemplate extends Model
 {
     /** @use HasFactory<InvitationTemplateFactory> */
     use HasFactory;
+
+    use HasPublicId;
 
     /**
      * @var array<string, mixed>
@@ -349,21 +352,58 @@ class InvitationTemplate extends Model
     }
 
     /**
-     * @param  Builder<InvitationTemplate>  $query
-     */
-    /**
-     * Photo cards lead the gallery. The rest stay in name order.
+     * Public gallery “All”: round-robin across categories so the grid mixes occasions
+     * (Christmas, birthday, Easter, gala…) instead of stacking one season.
+     * Within each category, scene art leads and Signature / lead / ring stationery trails.
      *
      * @param  Builder<InvitationTemplate>  $query
      */
     public function scopeOrderedForGallery(Builder $query): void
     {
-        $table = $query->getModel()->getTable();
-
-        $query->orderByRaw(
-            '(select count(*) from '.$table.' as shared_artwork where shared_artwork.background_path = '.$table.'.background_path)'
-        )
-            ->orderByRaw("case when background_path like '%/scene-%' then 0 when portrait is null then 2 else 1 end")
+        $query
+            ->orderByRaw("row_number() over (
+                partition by category
+                order by
+                    case
+                        when background_path like '%/lead-%' or name like '%Signature%' then 2
+                        when background_path like '%/scene-%' then 0
+                        else 1
+                    end,
+                    name,
+                    id
+            )")
+            ->orderByRaw("case category
+                when 'christmas' then 0
+                when 'birthday' then 1
+                when 'easter' then 2
+                when 'gala_dinner' then 3
+                when 'holiday' then 4
+                when 'graduation' then 5
+                when 'thanksgiving' then 6
+                when 'baby_shower' then 7
+                when 'halloween' then 8
+                when 'anniversary' then 9
+                when 'eid' then 10
+                when 'picnic' then 11
+                when 'ramadan' then 12
+                when 'sweet_sixteen' then 13
+                when 'valentines' then 14
+                when 'housewarming' then 15
+                when 'brunch' then 16
+                when 'gender_reveal' then 17
+                when 'corporate' then 18
+                when 'sports' then 19
+                when 'wedding' then 80
+                when 'muslim_wedding' then 81
+                when 'sendoff' then 82
+                when 'kitchen_party' then 83
+                when 'bridal_shower' then 84
+                when 'bridesmaid' then 85
+                when 'groomsman' then 86
+                when 'rehearsal_dinner' then 87
+                when 'save_the_date' then 88
+                else 40
+            end")
             ->orderBy('name');
     }
 

@@ -1,5 +1,12 @@
 @unless (! empty($hideTemplatePicker))
-<div class="mb-3" data-template-picker>
+@php($confirmTemplateChange = $confirmTemplateChange ?? false)
+<div
+    class="mb-3"
+    data-template-picker
+    @if ($confirmTemplateChange)
+        data-template-change-confirm="{{ __('Switch card? Text positions you moved on the preview will reset to the new card.') }}"
+    @endif
+>
     <label class="form-label" for="{{ $inputId('template_search') }}">{{ __('Template') }}</label>
     <div class="emca-template-search">
         <input

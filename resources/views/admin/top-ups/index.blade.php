@@ -12,7 +12,7 @@
     <div class="row">
         @foreach (\App\TopUpStatus::cases() as $statusCase)
             @php($summary = $counts[$statusCase->value] ?? ['total' => 0, 'amount' => 0])
-            <div class="col-md-4">
+            <div class="col-6 col-md-4">
                 <a href="{{ route('admin.top-ups.index', ['status' => $statusCase->value]) }}" class="card emca-kpi text-decoration-none">
                     <div class="card-body d-flex align-items-center gap-3">
                         <span @class(['emca-kpi-icon', 'is-dark' => $statusCase === \App\TopUpStatus::Approved, 'is-soft' => $statusCase === \App\TopUpStatus::Rejected])>
@@ -20,8 +20,8 @@
                         </span>
                         <div class="min-w-0">
                             <span class="d-block text-body text-sm">{{ $statusCase->label() }}</span>
-                            <strong class="d-block fs-5 text-dark">{{ number_format($summary['total']) }}</strong>
-                            <small class="text-body">TZS {{ number_format($summary['amount']) }}</small>
+                            <strong class="d-block fs-5 text-dark text-truncate">{{ number_format($summary['total']) }}</strong>
+                            <small class="d-block text-body text-truncate">TZS {{ number_format($summary['amount']) }}</small>
                         </div>
                     </div>
                 </a>

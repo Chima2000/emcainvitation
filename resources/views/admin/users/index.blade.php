@@ -1,10 +1,10 @@
 @extends('layouts.admin')
 
-@section('title', $forLeads ? __('Leads') : __('Hosts'))
-@section('heading', $forLeads ? __('Lead accounts') : __('Host accounts'))
+@section('title', $forLeads ? __('Leads') : __('User accounts'))
+@section('heading', $forLeads ? __('Lead accounts') : __('User accounts'))
 
 @section('breadcrumb')
-    <li class="breadcrumb-item active" aria-current="page">{{ $forLeads ? __('Leads') : __('Hosts') }}</li>
+    <li class="breadcrumb-item active" aria-current="page">{{ $forLeads ? __('Leads') : __('User accounts') }}</li>
 @endsection
 
 @section('actions')
@@ -27,7 +27,7 @@
             ['label' => __('Money in wallets'), 'value' => 'TZS '.number_format($totals['wallet_float']), 'icon' => 'fi-rr-coins', 'tone' => 'is-soft'],
             ['label' => __('Profiles to finish'), 'value' => number_format($totals['pending_profiles']), 'icon' => 'fi-rr-time-past', 'tone' => 'is-soft'],
         ] as $kpi)
-            <div class="col-xl-3 col-sm-6">
+            <div class="col-6 col-xl-3">
                 <div class="card emca-kpi">
                     <div class="card-body d-flex align-items-center gap-3">
                         <span class="emca-kpi-icon {{ $kpi['tone'] }}"><i class="fi {{ $kpi['icon'] }}"></i></span>
@@ -89,15 +89,19 @@
                                 <small class="d-block text-body">{{ $account->phone }}</small>
                             </td>
                             <td>
-                                @php
-                                    $accountLocation = collect([$account->region, $account->district, $account->ward])
-                                        ->filter()
-                                        ->implode(', ');
-                                @endphp
-                                @if ($account->hasCompletedProfile())
-                                    {{ $accountLocation ?: __('Address not provided') }}
+                                @if ($account->isLead())
+                                    @php
+                                        $accountLocation = collect([$account->region, $account->district, $account->ward])
+                                            ->filter()
+                                            ->implode(', ');
+                                    @endphp
+                                    @if ($account->hasCompletedProfile())
+                                        {{ $accountLocation ?: __('Address not provided') }}
+                                    @else
+                                        <span class="badge bg-warning-subtle text-dark">{{ __('Profile details pending') }}</span>
+                                    @endif
                                 @else
-                                    <span class="badge bg-warning-subtle text-dark">{{ __('Profile details pending') }}</span>
+                                    <span class="text-body">—</span>
                                 @endif
                             </td>
                             <td class="text-center">{{ $account->events_count }}</td>
@@ -113,7 +117,7 @@
                                 <div class="d-inline-flex gap-1">
                                     <a href="{{ route('admin.users.show', $account) }}" class="btn btn-sm btn-icon btn-light" data-bs-toggle="tooltip" data-bs-title="{{ __('Open') }}" aria-label="{{ __('Open') }}"><i class="fi fi-rr-eye"></i></a>
                                     @can('update', $account)
-                                        <a href="{{ route('admin.users.edit', $account) }}" class="btn btn-sm btn-icon btn-light" data-bs-toggle="tooltip" data-bs-title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="fi fi-rr-edit"></i></a>
+                                        <a href="{{ route('admin.users.show', ['user' => $account, 'edit' => 1]) }}" class="btn btn-sm btn-icon btn-light" data-bs-toggle="tooltip" data-bs-title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="fi fi-rr-edit"></i></a>
                                     @endcan
                                     @can('delete', $account)
                                         <form method="POST" action="{{ route('admin.users.destroy', $account) }}" data-emca-confirm="{{ __('Remove :name and all of their events? This cannot be undone.', ['name' => $account->name]) }}">

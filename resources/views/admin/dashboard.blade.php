@@ -268,7 +268,7 @@
                     <h6 class="card-title mb-0">{{ __('Recent events') }}</h6>
                     <a href="{{ route('admin.events.index') }}" class="btn btn-sm btn-outline-light btn-shadow waves-effect">{{ __('View all') }}</a>
                 </div>
-                <div class="card-body p-2">
+                <div class="card-body p-2 emca-scroll-card" data-simplebar>
                     <div class="emca-admin-events-mobile">
                         @forelse ($events as $recentEvent)
                             <article class="emca-admin-event-mobile-card">

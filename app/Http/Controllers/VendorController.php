@@ -7,6 +7,7 @@ use App\Http\Requests\StoreVendorRequest;
 use App\Http\Requests\UpdateVendorRequest;
 use App\Models\Event;
 use App\Models\Vendor;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -14,12 +15,24 @@ class VendorController extends Controller
 {
     use ManagesOwnedEvent;
 
+    public function index(Request $request, Event $event): View
+    {
+        $this->ownedEvent($request, $event);
+        $this->requireEventModule($event, 'vendors');
+
+        $event->load(['vendors' => fn ($query) => $query->latest()]);
+
+        return view('events.vendors', [
+            'event' => $event,
+        ]);
+    }
+
     public function store(StoreVendorRequest $request, Event $event): RedirectResponse
     {
         $this->requireEventModule($event, 'vendors');
         $event->vendors()->create($request->validated());
 
-        return $this->vendorBack(__('Vendor saved.'));
+        return $this->vendorBack($event, __('Vendor saved.'));
     }
 
     public function update(UpdateVendorRequest $request, Event $event, Vendor $vendor): RedirectResponse
@@ -29,7 +42,7 @@ class VendorController extends Controller
 
         $vendor->update($request->validated());
 
-        return $this->vendorBack(__('Vendor updated.'));
+        return $this->vendorBack($event, __('Vendor updated.'));
     }
 
     public function destroy(Request $request, Event $event, Vendor $vendor): RedirectResponse
@@ -39,13 +52,12 @@ class VendorController extends Controller
 
         $vendor->delete();
 
-        return $this->vendorBack(__('Vendor removed.'));
+        return $this->vendorBack($event, __('Vendor removed.'));
     }
 
-    private function vendorBack(string $message): RedirectResponse
+    private function vendorBack(Event $event, string $message): RedirectResponse
     {
-        return back()
-            ->withFragment('vendors')
+        return to_route('events.vendors.index', $event)
             ->with('vendor_notice', $message);
     }
 }

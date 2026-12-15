@@ -1,26 +1,9 @@
-<div class="emca-scanner-panel">
-    <div class="emca-scanner-panel-heading">
-        <span class="emca-scanner-panel-icon" aria-hidden="true">
-            <i class="fi fi-rr-camera"></i>
-        </span>
-        <div class="emca-scanner-panel-copy">
-            <p class="emca-scanner-eyebrow">{{ __('Camera scanner') }}</p>
-            <p class="emca-scanner-instruction">{{ __('Center the invitation QR code in the frame.') }}</p>
-        </div>
-        <span class="emca-scanner-ready">
-            <span aria-hidden="true"></span>
-            {{ __('Ready') }}
-        </span>
-    </div>
-
+﻿<div class="emca-scanner-panel">
     <div class="emca-scanner-stage" data-scanner-stage>
         <video data-scanner playsinline muted hidden></video>
         <div class="emca-scanner-placeholder" data-scanner-placeholder>
-            <span class="emca-scanner-placeholder-icon" aria-hidden="true">
-                <i class="fi fi-rr-qrcode"></i>
-            </span>
-            <strong>{{ __('Ready to scan') }}</strong>
-            <span>{{ __('Camera stays off until you tap Scan.') }}</span>
+            <i class="fi fi-rr-qrcode" aria-hidden="true"></i>
+            <span>{{ __('Hold the QR in the frame') }}</span>
         </div>
         <div class="emca-scanner-frame" aria-hidden="true">
             <span class="emca-scanner-corner emca-scanner-corner-top-left"></span>
@@ -34,30 +17,30 @@
         </div>
     </div>
 
-    <p class="emca-scanner-status" role="status" aria-live="polite" data-scanner-status hidden></p>
+    <p class="emca-scanner-status small mb-0" role="status" aria-live="polite" data-scanner-status hidden></p>
 
-    <x-button
-        type="button"
-        class="emca-scanner-start"
-        aria-pressed="false"
-        data-scanner-start
-        data-scanner-start-label="{{ __('Scan with camera') }}"
-        data-scanner-stop-label="{{ __('Stop scanning') }}"
-        data-scanner-insecure="{{ __('Open this site with https to use the camera, or type the card number.') }}"
-        data-scanner-denied="{{ __('Allow the camera, or type the card number.') }}"
-        data-scanner-looking="{{ __('Point the camera at the invitation code.') }}"
-    >
-        <i class="fi fi-rr-camera" aria-hidden="true"></i>
-        <span data-scanner-label>{{ __('Scan with camera') }}</span>
-    </x-button>
+    <div class="emca-scanner-controls">
+        <x-button
+            type="button"
+            class="btn-sm"
+            aria-pressed="false"
+            data-scanner-start
+            data-scanner-start-label="{{ __('Open camera') }}"
+            data-scanner-stop-label="{{ __('Close camera') }}"
+            data-scanner-insecure="{{ __('Open this site with https to use the camera, or type the card number.') }}"
+            data-scanner-denied="{{ __('Allow the camera, or type the card number.') }}"
+            data-scanner-looking="{{ __('Point the camera at the invitation code.') }}"
+        >
+            <i class="fi fi-rr-camera" aria-hidden="true"></i>
+            <span data-scanner-label>{{ __('Open camera') }}</span>
+        </x-button>
 
-    <div class="emca-scanner-divider">
-        <span>{{ __('Or enter the card number manually') }}</span>
+        <x-field name="code" label="{{ __('Card number or code') }}" class="mb-0">
+            <x-input class="form-control-sm" name="code" data-check-in-code value="{{ old('code') }}" autocomplete="off" required />
+        </x-field>
+
+        <x-button variant="secondary" class="btn-sm">
+            <i class="fi fi-rr-check me-1" aria-hidden="true"></i>{{ __('Check in') }}
+        </x-button>
     </div>
-
-    <x-field name="code" label="{{ __('Card number or code') }}">
-        <x-input name="code" data-check-in-code value="{{ old('code') }}" autocomplete="off" required />
-    </x-field>
-
-    <x-button variant="secondary" class="emca-manual-checkin">{{ __('Check in') }}</x-button>
 </div>

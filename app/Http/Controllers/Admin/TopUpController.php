@@ -22,7 +22,7 @@ class TopUpController extends Controller
 
         return view('admin.top-ups.index', [
             'topUps' => TopUpRequest::query()
-                ->with(['user:id,name,phone,wallet_balance', 'reviewer:id,name'])
+                ->with(['user:id,public_id,name,phone,wallet_balance', 'reviewer:id,name'])
                 ->when($status, fn ($query) => $query->where('status', $status))
                 ->when($method, fn ($query) => $query->where('method', $method))
                 ->when($search !== '', function ($query) use ($search): void {

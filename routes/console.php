@@ -11,6 +11,9 @@ Artisan::command('inspire', function () {
 
 Schedule::command('backup:database')->dailyAt('02:00')->onOneServer()->withoutOverlapping(120);
 Schedule::command('reminders:send')->dailyAt('08:00')->onOneServer()->withoutOverlapping(30);
+Schedule::command('events:lifecycle')->dailyAt('01:15')->onOneServer()->withoutOverlapping(60);
+Schedule::command('events:retain-guest-data')->dailyAt('03:30')->onOneServer()->withoutOverlapping(120);
+Schedule::command('payments:reverify-pending')->hourly()->onOneServer()->withoutOverlapping(30);
 Schedule::command('queue:prune-failed --hours=336')->daily()->onOneServer();
 Schedule::command('queue:prune-batches --hours=48 --unfinished=72')->daily()->onOneServer();
 
