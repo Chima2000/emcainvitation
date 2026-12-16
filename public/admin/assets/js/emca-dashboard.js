@@ -56,10 +56,12 @@
     const renderSpark = (element, config, ui) => {
         const prefix = config.prefix || '';
 
+        const onMaroon = Boolean(element.closest('.emca-hero-card, .emca-dashboard-stat'));
+
         const chart = new ApexCharts(element, {
             series: [{ name: config.name, data: config.data }],
-            chart: { type: 'bar', height: 95, fontFamily: ui.font, foreColor: ui.ink, sparkline: { enabled: true } },
-            colors: ['#940000'],
+            chart: { type: 'bar', height: 95, fontFamily: ui.font, foreColor: onMaroon ? '#ffffff' : ui.ink, sparkline: { enabled: true } },
+            colors: [onMaroon ? '#ffffff' : '#940000'],
             plotOptions: { bar: { columnWidth: '55%', borderRadius: 4, distributed: false } },
             states: { hover: { filter: { type: 'darken', value: 0.85 } } },
             xaxis: { categories: config.categories },

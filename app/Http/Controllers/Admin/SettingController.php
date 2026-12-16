@@ -61,7 +61,7 @@ class SettingController extends Controller
     {
         $phone = $request->phone();
 
-        $sent = $smsGateway->send($phone, __('Test message from :app. SMS delivery is working.', ['app' => config('app.name')]));
+        $sent = $smsGateway->send($phone, __('Test message from :app. SMS delivery is working.', ['app' => config('app.product_name')]));
 
         if (! $sent) {
             return redirect()

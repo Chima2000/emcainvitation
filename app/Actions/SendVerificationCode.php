@@ -39,7 +39,7 @@ class SendVerificationCode
         $sent = $this->smsGateway->send($phone, SystemSettings::fillMessage($template, [
             'code' => $code,
             'minutes' => SystemSettings::codeLifetimeMinutes(),
-            'app' => config('app.name'),
+            'app' => config('app.product_name'),
             'name' => $name,
         ]));
 

@@ -309,7 +309,7 @@ test('onboarding texts the saved host message with the temporary password and si
     preg_match('/Nenosiri (.+)\\. Ingia /', $text, $matches);
     $password = $matches[1] ?? '';
 
-    expect($text)->toStartWith('Karibu Asha Juma kwenye '.config('app.name').'. Nenosiri ')
+    expect($text)->toStartWith('Karibu Asha Juma kwenye '.config('app.product_name').'. Nenosiri ')
         ->and($text)->toEndWith('Ingia '.route('login'))
         ->and($password)->not->toBe('')
         ->and(Hash::check($password, $host->password))->toBeTrue()

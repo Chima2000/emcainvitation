@@ -50,7 +50,7 @@ class NotifyAdminsOfPendingTopUps
             ':app: :count top-up is waiting for confirmation.|:app: :count top-ups are waiting for confirmation.',
             $pendingCount,
             [
-                'app' => config('app.name'),
+                'app' => config('app.product_name'),
                 'count' => $pendingCount,
             ],
         );

@@ -16,6 +16,12 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     /*
+    | The name written into SMS in place of {app}. The site title stays APP_NAME.
+    */
+
+    'product_name' => env('APP_PRODUCT_NAME', 'Jumuika Pass'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------

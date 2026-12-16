@@ -23,9 +23,12 @@
                 <div class="col-lg-4 col-md-6 emca-dashboard-stat">
                     <div class="card">
                         <div class="card-header d-flex align-items-start justify-content-between border-0">
-                            <div class="clearfix">
-                                <h2 class="fw-bold mb-0"><small class="fs-6 text-body">TZS</small> {{ number_format($stats['revenue_month']) }}</h2>
-                                <span>{{ __('Revenue this month') }}</span>
+                            <div class="d-flex align-items-center gap-3 min-w-0">
+                                <span class="emca-kpi-icon"><i class="fi fi-rr-coins"></i></span>
+                                <div class="clearfix min-w-0">
+                                    <h2 class="fw-bold mb-0"><small class="fs-6 text-body">TZS</small> {{ number_format($stats['revenue_month']) }}</h2>
+                                    <span>{{ __('Revenue this month') }}</span>
+                                </div>
                             </div>
                             <span @class(['badge', 'bg-success-subtle text-success' => $trends['revenue'] >= 0, 'bg-danger-subtle text-danger' => $trends['revenue'] < 0])>
                                 <i @class(['fi scale-3x', 'fi-rr-arrow-small-up' => $trends['revenue'] >= 0, 'fi-rr-arrow-small-down' => $trends['revenue'] < 0])></i>
@@ -40,9 +43,12 @@
                 <div class="col-lg-4 col-md-6 emca-dashboard-stat">
                     <div class="card">
                         <div class="card-header d-flex align-items-start justify-content-between border-0 mb-2">
-                            <div class="clearfix">
-                                <h2 class="fw-bold mb-0">{{ number_format($stats['events']) }}</h2>
-                                <span>{{ __('Events') }}</span>
+                            <div class="d-flex align-items-center gap-3 min-w-0">
+                                <span class="emca-kpi-icon"><i class="fi fi-rr-calendar"></i></span>
+                                <div class="clearfix min-w-0">
+                                    <h2 class="fw-bold mb-0">{{ number_format($stats['events']) }}</h2>
+                                    <span>{{ __('Events') }}</span>
+                                </div>
                             </div>
                             <span @class(['badge', 'bg-success-subtle text-success' => $trends['events'] >= 0, 'bg-danger-subtle text-danger' => $trends['events'] < 0])>
                                 <i @class(['fi scale-3x', 'fi-rr-arrow-small-up' => $trends['events'] >= 0, 'fi-rr-arrow-small-down' => $trends['events'] < 0])></i>
@@ -65,9 +71,12 @@
                 <div class="col-lg-4 col-md-12 emca-dashboard-stat">
                     <div class="card">
                         <div class="card-header d-flex align-items-start justify-content-between border-0 mb-2">
-                            <div class="clearfix">
-                                <h2 class="fw-bold mb-0">{{ number_format($stats['hosts']) }}</h2>
-                                <span>{{ __('Hosts') }}</span>
+                            <div class="d-flex align-items-center gap-3 min-w-0">
+                                <span class="emca-kpi-icon"><i class="fi fi-rr-users-alt"></i></span>
+                                <div class="clearfix min-w-0">
+                                    <h2 class="fw-bold mb-0">{{ number_format($stats['hosts']) }}</h2>
+                                    <span>{{ __('Hosts') }}</span>
+                                </div>
                             </div>
                             <span @class(['badge', 'bg-success-subtle text-success' => $trends['hosts'] >= 0, 'bg-danger-subtle text-danger' => $trends['hosts'] < 0])>
                                 <i @class(['fi scale-3x', 'fi-rr-arrow-small-up' => $trends['hosts'] >= 0, 'fi-rr-arrow-small-down' => $trends['hosts'] < 0])></i>
@@ -79,7 +88,7 @@
                             <div class="d-flex align-items-center justify-content-between">
                                 <div class="avatar-group">
                                     @forelse ($newHosts as $newHost)
-                                        <div @class(['avatar avatar-sm rounded-circle border border-2 border-white text-white', 'bg-primary' => $loop->odd, 'bg-dark' => $loop->even]) title="{{ $newHost->name }}">
+                                        <div class="avatar avatar-sm rounded-circle border border-2 border-white bg-white text-dark" title="{{ $newHost->name }}">
                                             {{ mb_strtoupper(mb_substr($newHost->name, 0, 1)) }}
                                         </div>
                                     @empty
@@ -91,7 +100,7 @@
                                         </div>
                                     @endif
                                 </div>
-                                <a href="{{ route('admin.users.index') }}" class="btn btn-icon btn-primary rounded-circle waves-effect waves-light" aria-label="{{ __('Hosts') }}">
+                                <a href="{{ route('admin.users.index') }}" class="btn btn-icon btn-white rounded-circle waves-effect waves-light" aria-label="{{ __('Hosts') }}">
                                     <i class="fi fi-rr-arrow-up-right"></i>
                                 </a>
                             </div>
