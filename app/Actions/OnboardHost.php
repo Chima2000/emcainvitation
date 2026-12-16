@@ -56,7 +56,7 @@ class OnboardHost
                 SystemSettings::hostOnboardMessage(),
                 [
                     'name' => $user->name,
-                    'app' => (string) config('app.name'),
+                    'app' => (string) config('app.product_name'),
                     'password' => $password,
                     'link' => route('login'),
                 ],

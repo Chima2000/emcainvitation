@@ -13,7 +13,7 @@
     $placeholders = [
         '{code}' => __('the 6-digit code'),
         '{minutes}' => __('minutes before it expires'),
-        '{app}' => config('app.name'),
+        '{app}' => config('app.product_name'),
         '{name}' => __('the person\'s name'),
         '{password}' => __('the temporary password'),
         '{link}' => __('the sign-in link'),

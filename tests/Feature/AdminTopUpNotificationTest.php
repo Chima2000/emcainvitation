@@ -45,7 +45,7 @@ test('admins are texted when a host submits a subscription payment for confirmat
         $expected = trans_choice(
             ':app: :count top-up is waiting for confirmation.|:app: :count top-ups are waiting for confirmation.',
             1,
-            ['app' => config('app.name'), 'count' => 1],
+            ['app' => config('app.product_name'), 'count' => 1],
         );
 
         return $job->phone === $admin->phone
@@ -75,7 +75,7 @@ test('admins are texted when a host submits a wallet top-up', function () {
         $expected = trans_choice(
             ':app: :count top-up is waiting for confirmation.|:app: :count top-ups are waiting for confirmation.',
             1,
-            ['app' => config('app.name'), 'count' => 1],
+            ['app' => config('app.product_name'), 'count' => 1],
         );
 
         return $job->phone === $admin->phone

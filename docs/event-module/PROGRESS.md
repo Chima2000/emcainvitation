@@ -1221,6 +1221,7 @@ Seating, Guest Gala, Guestbook, and Gift registry are **modals on Guests** (not 
 - Admin event show tiles reuse host overview `x-dashboard-stat` cards, with space between the tiles and the pills.
 - Admin sidebar no longer lists Search; header search and `admin.search` stay available.
 - Admin header envelope shows the new demo count, and the bell shows the pending top-up count, only when those counts are above zero.
+- SMS that includes `{app}` uses the product name Jumuika Pass (`APP_PRODUCT_NAME`). The site title stays `APP_NAME` (Emca). This covers registration codes, password reset codes, door codes, host onboarding, the test SMS, and the pending top-up text to admins.
 - Admin host onboarding generates a temporary password and texts it to the host with the sign-in link during the request, so it does not wait for a queue worker. SMS & security has an editable host onboarding message that must include `{password}` and `{link}`. If SMS is not set up, or the gateway rejects the text (including a 200 response whose status is REJECTED), the host is still created and the admin is shown the temporary password once.
 - A host who is already registered cannot be onboarded again. Matching phone numbers, including a stored local `07…` number, and matching emails regardless of letter case are rejected, the existing password stays, and no second onboarding SMS is sent.
 - Onboard host actions (Back, Cancel, Continue, Create host) sit together in the modal footer. A failed onboard reopens the modal with the usual error alert, and a successful onboard keeps the usual success alert.
@@ -1229,6 +1230,7 @@ Seating, Guest Gala, Guestbook, and Gift registry are **modals on Guests** (not 
 - A person who registers herself still chooses her own password. When SMS is set up, a 6-digit code confirms the phone. The account is created without a location, the usual success alert shows, and the same profile reminder appears. A subscription, when required, is paid before the account exists.
 - Host must run `php artisan migrate` so `users.must_change_password` exists.
 - A successful sign-in shows the usual green success alert with “Successfully logged in.” A failed sign-in does not.
+- Admin dashboard tiles stay the same size and stay maroon. Words are white. The revenue bar and the package progress are white so they stay visible, including when the bar is hovered. The bar’s amount tooltip stays black on white. The icon chip is white and the icon is black. Other admin tiles, on User accounts, Leads, an event, Messages, Top-ups, Subscriptions, and Transactions, stay the same size and use the light card with a round maroon or black icon chip and dark words. Package cards and pages without stat tiles stay as they were.
 - Host and super admin profiles do not ask for a location or address. The host profile page shows name, phone, and email. The admin edit form for those accounts does not include the location fields, and the account list no longer shows a location for them. A lead profile still has the location and address steps. Signup can still collect a location before the account exists.
 
 ## Follow-up (2026-12-11) — Invitation envelope open

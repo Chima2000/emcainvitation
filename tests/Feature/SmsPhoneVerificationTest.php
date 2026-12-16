@@ -141,7 +141,7 @@ test('the admin message template is used for the registration code', function ()
 
     $this->post(route('register'), hostRegistrationDetails());
 
-    expect(lastSentSms()['text'])->toBe('Code yako ni '.lastSentSmsCode().' kwa '.config('app.name').', dakika 7.');
+    expect(lastSentSms()['text'])->toBe('Code yako ni '.lastSentSmsCode().' kwa '.config('app.product_name').', dakika 7.');
 });
 
 test('registration works straight away when the admin turns phone verification off', function () {
